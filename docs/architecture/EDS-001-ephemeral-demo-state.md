@@ -3,10 +3,13 @@
 - **Status:** Accepted
 - **Scope:** Ledger Bank and future Ledger applications that simulate interactive product experiences
 - **Decision owner:** Ledger project architecture
+- **Governing charter:** [Ledger Bank Product and Architecture Charter](LEDGER-BANK-CHARTER.md)
 
 ## Purpose
 
 Ledger applications should behave like credible financial products during an active experience without introducing persistence infrastructure that the demonstration does not need. Users may create, update, approve, reject, schedule or remove records and see the consequences consistently until the application fully reloads.
+
+This decision implements the charter's ephemeral-state principle. If a narrower feature requirement conflicts with the charter, the feature must be simplified or explicitly approved as an exception rather than expanding EDS-001 implicitly.
 
 ## Decision
 

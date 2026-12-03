@@ -6,6 +6,8 @@ These instructions apply across the repository. Also read and follow the nearest
 
 Ledger is a fictional commercial banking product, a learning and portfolio project, and a code-first design system paired with a working banking prototype. It is not production banking software.
 
+For all Ledger Bank product design, experience design, architecture, synthetic-data work and implementation planning, read and apply the [Ledger Bank Product and Architecture Charter](docs/architecture/LEDGER-BANK-CHARTER.md). The charter governs narrower workspace requirements and technical ambitions. Significant proposals must state their charter alignment and explicitly identify conflicts or exceptions; do not introduce production-banking complexity without an approved experience-led justification.
+
 ## Repository structure
 
 - `apps/bank` is the working Ledger Bank product prototype. It owns product screens, journeys, and banking business logic, and consumes the design system.
@@ -109,6 +111,7 @@ Use an independent Builder and Reviewer for component families, architecture cha
 
 ## Current architectural notes
 
+- The [Ledger Bank Product and Architecture Charter](docs/architecture/LEDGER-BANK-CHARTER.md) is the governing product and architecture authority. Existing ADRs and roadmaps remain subject to its proportionality, bounded-generation and experience-value tests.
 - Ledger applications that simulate interactive product experiences must follow [EDS-001: Ephemeral Demo State](docs/architecture/EDS-001-ephemeral-demo-state.md): combine immutable Synthetic Finance baseline data with a per-application in-memory overlay, preserve it across client navigation, and discard it on full reload. Do not add persistence without a separate architecture decision.
 - Interactive components use dedicated client package entries; the root design-system entry must remain Server Component-safe.
 - `Dialog`, `AlertDialog`, and `Sheet` are distinct public components.
