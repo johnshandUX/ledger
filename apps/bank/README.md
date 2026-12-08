@@ -8,7 +8,7 @@ The consumer boundary is intentionally narrow:
 
 `Caldermere finance environment → shared selectors/calculations → Bank finance adapter → product UI`
 
-`src/finance` creates the default `normal-trading` environment once and exposes typed account, transaction, payment, user and reporting queries. Presentation components do not construct scenarios, inspect raw fixture arrays or redefine finance rules. Account balances remain integer minor units until the shared Bank formatting adapter converts them for display.
+The Bank root layout resolves a Europe/London reference and creates a bounded Caldermere snapshot for the application. `BankStateProvider` accepts that baseline and holds it stable through client navigation. Accounts, Payments, Expenses, Cashflow and Reporting share its financial records. Account balances remain integer minor units until the shared Bank formatting adapter converts them for display.
 
 The migrated Accounts and account-detail experiences now use the complete Caldermere account estate and recent Caldermere transactions. The old app-local account, transaction, payment, beneficiary, business and user fixtures were removed so there is one finance source of truth. Amelia Hart (`user-amelia-hart`) is the deterministic development identity; this is presentation context, not authentication or session management.
 
@@ -16,9 +16,9 @@ Future Bank features should consume shared synthetic-finance selectors and calcu
 
 ## Application navigation
 
-Ledger Bank composes the shared Application Navigation pattern in `app/ProductShell.tsx`. The design system owns the open/closed desktop shell, responsive modal navigation, menus, focus behaviour and visual treatment. Bank owns the route list, active-route resolution, product identity, organisation context and user data. Accounts and Payments provide the current working product journeys. Other approved destinations resolve to concise Bank-owned planned-feature pages until their product capabilities are implemented.
+Ledger Bank composes the shared Application Navigation pattern in `app/ProductShell.tsx`. The design system owns the open/closed desktop shell, responsive modal navigation, menus, focus behaviour and visual treatment. Bank owns the route list, active-route resolution, product identity, organisation context and user data. Accounts, Payments, Expenses, Cashflow and Reporting provide implemented journeys. Admin and Integrations retain their implemented views, and planned destinations display Bank-owned placeholders.
 
-Interactive simulations follow [EDS-001: Ephemeral Demo State](../../docs/architecture/EDS-001-ephemeral-demo-state.md). Synthetic Finance remains the immutable baseline; Bank-owned in-memory state will hold temporary changes for the current page lifecycle and derive a consistent effective view across client-side navigation.
+Interactive simulations follow [EDS-001: Ephemeral Demo State](../../docs/architecture/EDS-001-ephemeral-demo-state.md). Bank-owned in-memory state holds temporary changes, including generated reports and recurring schedules, across client navigation. A full reload resolves a fresh reference and resets session changes.
 
 Financial mutations are introduced as [feature-driven domain operations](../../docs/architecture/EDS-001-ephemeral-demo-state.md#feature-driven-domain-operations): named, typed and atomic customer tasks implemented alongside the product feature that needs them, rather than through a speculative general-purpose mutation framework.
 
@@ -42,21 +42,33 @@ npm -w apps/bank run test
 npm run build:bank
 ```
 
-The application currently has no environment variables, authentication, API keys, persistence or paid-service dependencies.
+For reproducible local validation, set the server-side `LEDGER_DEMO_REFERENCE_INSTANT` to an explicit UTC instant.
 
 ## Production deployment
 
 The bank is deployed as a dedicated Vercel project, separate from the LedgerOS website:
 
 - **Public URL:** `https://bank-seven-delta.vercel.app`
-- **Project:** `john-shands-projects/bank`
+- **Project:** `john-shands-projects/ledger-bank`
 
 - **Root Directory:** `apps/bank`
 - **Framework Preset:** Next.js
 - **Install Command:** leave automatically detected
 - **Build Command from the app root:** `npm run build`
 - **Required workspace access:** `packages/design-system` and `packages/synthetic-finance`
-- **Environment variables:** none currently
+- **Temporal reference:** leave `LEDGER_DEMO_REFERENCE_INSTANT` unset in production so each new application instance uses the current time
+
+## Consolidated baseline
+
+The 8 December 2026 consolidation is identified by the annotated `ledger-bank-consolidated-v1.0` tag. The runtime is the same accepted source already running in production before consolidation. Compared with the previous GitHub main, the release adds the [accepted Dynamic Synthetic Data V1 implementation](../../docs/architecture/dynamic-synthetic-data-v1/phase-3-activation.md), including BANK-01 through BANK-06, and the app-owned Cashflow composition through Phase 1B Stage 2. Cashflow includes linked chart inspection, forecast breakdown, low-point insight, money-in and money-out comparison, and upcoming movements.
+
+Reporting V1.3 remains available with My reports, Connected reporting, transaction filters, CSV snapshots, recurring schedules and the shared Conversation handoff. The handoff keeps the configuration editable before report generation or schedule creation. The release also preserves the responsive sidebar controls, shared DataTable correction, and existing Accounts, Payments, Expenses, Admin, Integrations and planned states. The source changes since the previous GitHub main cover `apps/bank`, `packages/synthetic-finance`, `packages/design-system`, and the Bank architecture records. The consolidation commit updates this release record.
+
+The Reporting V1.4 instant-generation work and proposed visualisation guidance are preserved in the local-only branch `local/preserve-reporting-v1.4-and-visualisation` at `fe4731f`. This includes the Reporting UI, domain operations, interpreter, styles and tests, the shared Conversation action metadata and tests, and the draft design-system guidance. The consolidation uses the accepted Charter and EDS-001 without architecture exceptions.
+
+Physical-device and network latency validation remains a maintenance item. The release tag annotation records the release evidence.
+
+## Deployment configuration
 
 In the Root Directory settings, keep **Include source files outside of the Root Directory in the Build Step** enabled so Vercel can read the root lockfile and both shared packages. Vercel enables this by default for modern projects, but it should be verified during import. The repository uses standard npm workspaces, so the install command should remain auto-detected rather than overridden.
 
