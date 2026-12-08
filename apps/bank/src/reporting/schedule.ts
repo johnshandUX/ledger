@@ -1,4 +1,7 @@
 import type { RecurringReportSchedule } from "./types";
+import { calendarDateInTimeZone } from "@johnshandux/ledger-synthetic-finance";
+
+export { calendarDateInTimeZone };
 
 export function getNextMonthlyRun(now: Date, executionDay: RecurringReportSchedule["executionDay"], executionTime: string, timezone = "Europe/London") {
   const localNow = zonedParts(now, timezone);
@@ -19,11 +22,6 @@ export function previousCalendarMonth(executionDate: Date, timezone = "Europe/Lo
   const end = new Date(Date.UTC(local.year, local.month - 1, 0));
   const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
   return { from: isoDate(start), to: isoDate(end) };
-}
-
-export function calendarDateInTimeZone(date: Date, timezone = "Europe/London") {
-  const local = zonedParts(date, timezone);
-  return `${local.year}-${String(local.month).padStart(2, "0")}-${String(local.day).padStart(2, "0")}`;
 }
 
 function zonedDateTimeToUtc(parts: { year: number; month: number; day: number; hour: number; minute: number }, timezone: string) {

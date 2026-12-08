@@ -68,7 +68,10 @@ describe("mobile payments interactions", () => {
       pageSize: payments.length,
       sort: { columnId: "statusDate", direction: "descending" },
     }, [payments.length]).sortedRows.map(payment => payment.reference);
-    expect(paymentReferences()).toEqual(expectedDescending);
+    expect(paymentReferences()).toEqual(expectedDescending.slice(0, 20));
+    const loadMore = [...mobile().querySelectorAll("button")].find(button => button.textContent === "Load more")!;
+    await click(loadMore);
+    expect(paymentReferences()).toEqual(expectedDescending.slice(0, 40));
 
     await click(descending);
     const ascending = mobile().querySelector<HTMLButtonElement>('[aria-label="Sort ascending; change to descending"]')!;
@@ -80,7 +83,7 @@ describe("mobile payments interactions", () => {
       pageSize: payments.length,
       sort: { columnId: "statusDate", direction: "ascending" },
     }, [payments.length]).sortedRows.map(payment => payment.reference);
-    expect(paymentReferences()).toEqual(expectedAscending);
+    expect(paymentReferences()).toEqual(expectedAscending.slice(0, 20));
 
     await setSelectValue(select, "payment");
     expect(select.value).toBe("payment");

@@ -6,9 +6,11 @@ import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import { downloadReportOutput } from "../../src/reporting/csv";
 import type { RecurringReportSchedule, ReportDefinition } from "../../src/reporting/types";
 import { useBankOrganisation } from "../BankOrganisationProvider";
+import { useDemoTemporalContext } from "../BankStateProvider";
+import { addIsoDays, addIsoMonths, londonBusinessInstant } from "@johnshandux/ledger-synthetic-finance";
 import { useReportingDispatch, useReportingState } from "../ReportingStateProvider";
 import { ConnectedSystemIcon } from "./ConnectedSystemIcon";
-import { connectedReportProcesses, reports, type ReportStatus } from "./reporting-data";
+import { connectedReportProcesses, reports as reportTemplates, type ReportStatus } from "./reporting-data";
 
 const reportStatusVariants: Record<ReportStatus, BadgeVariant> = { Active: "success", Ready: "informational", Generating: "warning" };
 const tabs = ["my-reports", "connected-reporting"] as const;
@@ -29,6 +31,15 @@ function ScheduleConfirmation({ schedule }: { schedule?: RecurringReportSchedule
 }
 
 function MyReports() {
+  const { businessDate } = useDemoTemporalContext();
+  const quarterMonth = Math.floor((Number(businessDate.slice(5, 7)) - 1) / 3) * 3 + 1;
+  const quarterStart = `${businessDate.slice(0, 4)}-${String(quarterMonth).padStart(2, "0")}-01`;
+  const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  const previousQuarterStart = addIsoMonths(quarterStart, -3);
+  const previousQuarterEnd = addIsoDays(quarterStart, -1);
+  // Use a literal separator because ICU can format range spacing differently on server and browser.
+  const quarterRange = `${dateLabel.format(new Date(previousQuarterStart))} – ${dateLabel.format(new Date(previousQuarterEnd))} ${previousQuarterEnd.slice(0, 4)}`;
+  const reports = reportTemplates.map(report => report.id === "quarterly-outgoing-payments" ? { ...report, scope: quarterRange } : report);
   const state = useReportingState();
   const { activeOrganisationId, activeOrganisation } = useBankOrganisation();
   const created = state.definitions.filter(definition => definition.organisationId === activeOrganisationId).map(definition => {
@@ -57,18 +68,22 @@ function connectedScheduleView(definition: ReportDefinition, schedule: Recurring
 }
 
 function ConnectedReporting() {
+  const { businessDate, referenceInstant } = useDemoTemporalContext();
+  const deliveryToday = londonBusinessInstant(businessDate, 6);
+  const latestDelivery = formatScheduleDateTime(deliveryToday <= referenceInstant ? deliveryToday : londonBusinessInstant(addIsoDays(businessDate, -1), 6));
+  const nextRun = formatScheduleDateTime(londonBusinessInstant(addIsoMonths(`${businessDate.slice(0, 7)}-01`, 1), 6));
   const state = useReportingState();
   const { activeOrganisationId } = useBankOrganisation();
   const created = state.schedules.filter(schedule => schedule.delivery === "caldermere-finance-erp").flatMap(schedule => {
     const definition = state.definitions.find(item => item.id === schedule.definitionId && item.organisationId === activeOrganisationId);
     return definition ? [connectedScheduleView(definition, schedule)] : [];
   });
-  const seeded: readonly ConnectedProcessView[] = connectedReportProcesses.map(process => ({ id: process.id, name: process.name, kind: process.kind, cadence: process.cadence, activity: process.timing ?? "Latest delivery: 11 November 2026, 06:00", status: process.status }));
+  const seeded: readonly ConnectedProcessView[] = connectedReportProcesses.map(process => ({ id: process.id, name: process.name, kind: process.kind, cadence: process.cadence, activity: process.status === "Scheduled" ? `Next run: ${nextRun}` : `Latest delivery: ${latestDelivery}`, status: process.status }));
   const processes = [...created, ...seeded];
   const latest = state.schedules.find(item => item.id === state.latestCreatedScheduleId && item.delivery === "caldermere-finance-erp" && state.definitions.some(definition => definition.id === item.definitionId && definition.organisationId === activeOrganisationId));
   return <div className="connected-reporting">
     <ScheduleConfirmation schedule={latest} />
-    <div className="connected-reporting__summary"><ConnectedSystemIcon /><div className="connected-reporting__identity"><h2>Caldermere Finance ERP</h2><p>{processes.length} automated reporting processes · Latest delivery 11 November 2026, 06:00</p></div><Badge variant="success">Connected</Badge></div>
+    <div className="connected-reporting__summary"><ConnectedSystemIcon /><div className="connected-reporting__identity"><h2>Caldermere Finance ERP</h2><p>{processes.length} automated reporting processes · Latest delivery {latestDelivery}</p></div><Badge variant="success">Connected</Badge></div>
     <div className="connected-processes" role="table" aria-label="Caldermere Finance ERP reporting processes">
       <div className="connected-processes__header" role="row"><span role="columnheader">Process</span><span role="columnheader">Delivery</span><span role="columnheader">Activity</span><span role="columnheader">Status</span></div>
       {processes.map(process => <div className="connected-processes__row" role="row" key={process.id}><strong role="cell">{process.name}</strong><span role="cell"><span className="connected-processes__mobile-label">Delivery</span>{process.kind}<small>{process.cadence}</small></span><span role="cell"><span className="connected-processes__mobile-label">Activity</span>{process.activity}</span><span role="cell"><Badge variant={process.status === "Delivered" || process.status === "Active" ? "success" : "informational"}>{process.status}</Badge></span></div>)}

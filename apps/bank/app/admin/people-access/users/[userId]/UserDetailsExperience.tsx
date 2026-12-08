@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { additionalAccessCatalogue } from "@johnshandux/ledger-synthetic-finance";
 import { Badge, Card, CardBody, CardHeader } from "@johnshandux/ledger-design-system";
-import { BANK_BUSINESS_NAME, bankFinanceEnvironment } from "../../../../../src/finance/environment";
+import { BANK_BUSINESS_NAME } from "../../../../../src/finance/environment";
+import { useBankState } from "../../../../BankStateProvider";
 import { createBankUserPresentation } from "../../../../../src/presentation/users";
 import { useEffectiveUserById } from "../../../../useBankEffectiveState";
 import { PeopleAccessNavigation } from "../../PeopleAccessNavigation";
@@ -23,6 +24,7 @@ function Breadcrumb({ current }: { current: string }) {
 
 export function UserDetailsExperience({ userId }: { userId: string }) {
   const user = useEffectiveUserById(userId);
+  const { baseline } = useBankState();
 
   if (!user) {
     return (
@@ -41,7 +43,7 @@ export function UserDetailsExperience({ userId }: { userId: string }) {
 
   const presentation = createBankUserPresentation(
     user,
-    bankFinanceEnvironment.roles,
+    baseline.roles,
     additionalAccessCatalogue,
   );
 

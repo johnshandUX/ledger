@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Badge } from "@johnshandux/ledger-design-system";
+import { useState } from "react";
+import { Badge, Button } from "@johnshandux/ledger-design-system";
 import { createDataTableRowModel, DataTable, type DataTableColumn, type DataTableState } from "@johnshandux/ledger-design-system/data-table";
 import type { BankPayment } from "../../src/finance/payments";
 import { formatMinorCurrencyAmount } from "../../src/presentation/money";
@@ -32,6 +32,7 @@ export const paymentColumns: readonly DataTableColumn<BankPayment>[] = [
 ];
 
 const pageSizes = [10, 20, 50] as const;
+const mobileBatchSize = 20;
 const sortOptions = [
   { columnId: "payment", label: "Payment reference" },
   { columnId: "account", label: "Source account" },
@@ -45,27 +46,27 @@ export function createPaymentsPresentationRowModel(payments: readonly BankPaymen
 }
 
 export function PaymentsDataTable({ payments }: { payments: readonly BankPayment[] }) {
-  const mobilePageSizes = useMemo(() => [Math.max(payments.length, 1)], [payments.length]);
+  const [mobileCount, setMobileCount] = useState(mobileBatchSize);
   const [state, setState] = useState<DataTableState>({ query: "", filters: {}, pageIndex: 0, pageSize: 20, sort: { columnId: "statusDate", direction: "descending" } });
-  const mobileState = { ...state, pageIndex: 0, pageSize: mobilePageSizes[0]! };
-  const rowModel = createPaymentsPresentationRowModel(payments, mobileState, mobilePageSizes);
+  const rowModel = createPaymentsPresentationRowModel(payments, state);
 
   if (payments.length === 0) return <div className="empty-state"><h3>No payments to display</h3><p>Payments will appear here when activity is available.</p></div>;
 
   return <>
     <div className="payments-table"><DataTable caption="Caldermere payments" rows={payments} columns={paymentColumns} getRowId={payment => payment.id} itemLabel={{ singular: "payment", plural: "payments" }} pageSizeOptions={pageSizes} state={state} onStateChange={setState} /></div>
     <div className="payments-mobile">
-      <MobileTableSortControls iconOnlyDirection label="Sort payments by" options={sortOptions} state={state} onStateChange={setState} />
+      <MobileTableSortControls iconOnlyDirection label="Sort payments by" options={sortOptions} state={state} onStateChange={next => { setState(next); setMobileCount(mobileBatchSize); }} />
       <div className="payments-mobile-count">
         {rowModel.filteredRows.length} {rowModel.filteredRows.length === 1 ? "payment" : "payments"}
       </div>
       <ol className="payment-card-list" aria-label="Caldermere payments">
-        {rowModel.sortedRows.map(payment => <li className="payment-card" key={payment.id}>
+        {rowModel.sortedRows.slice(0, mobileCount).map(payment => <li className="payment-card" key={payment.id}>
           <div className="payment-card-header"><div className="payment-copy"><Link className="ledger-link payment-reference" href={`/payments/${payment.id}`}>{payment.reference}</Link><span>{payment.beneficiary.name}</span></div><strong className="financial-value">{formatMinorCurrencyAmount(payment.amountMinor, payment.currency)}</strong></div>
           <dl className="payment-card-meta"><div><dt>Source account</dt><dd>{payment.sourceAccount.name}</dd></div><div><dt>Status</dt><dd><PaymentStatus payment={payment} /></dd></div><div><dt>Status date</dt><dd><StatusDate payment={payment} /></dd></div></dl>
           <Link className="ledger-link payment-card-action" href={`/payments/${payment.id}`} aria-label={`View details for payment ${payment.reference}`}>View details</Link>
         </li>)}
       </ol>
+      {mobileCount < rowModel.sortedRows.length && <Button type="button" variant="secondary" onClick={() => setMobileCount(count => count + mobileBatchSize)}>Load more</Button>}
     </div>
   </>;
 }

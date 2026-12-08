@@ -6,7 +6,10 @@ import {
   additionalAccessCatalogue,
   createCaldermereDataset,
   createFinanceQueryContext,
+  createDemoTemporalContext,
   createCaldermereScenario,
+  createCaldermereCanonicalPilot,
+  createCaldermereBoundedSnapshot,
   getAccounts,
   getExpenseOrganisationSummary,
   getAdditionalAccessById,
@@ -15,9 +18,13 @@ import {
   financeScenarios,
   caldermereDataset,
   validateFinanceDataset,
+  validateCanonicalPilot,
+  validateCaldermereBoundedSnapshot,
   type Account,
   type FinanceDataset,
   type ExpenseCard,
+  type DemoTemporalContext,
+  type CaldermereBoundedSnapshot,
   type Invoice,
   type Payment,
 } from "./index.js";
@@ -56,6 +63,22 @@ describe("package root", () => {
 
   it("exports the read-only finance query context", () => {
     expect(createFinanceQueryContext).toBeTypeOf("function");
+  });
+
+  it("exports the server-safe temporal contract", () => {
+    expect(createDemoTemporalContext).toBeTypeOf("function");
+    expectTypeOf<DemoTemporalContext>().toBeObject();
+  });
+
+  it("exports the isolated canonical pilot surface", () => {
+    expect(createCaldermereCanonicalPilot).toBeTypeOf("function");
+    expect(validateCanonicalPilot).toBeTypeOf("function");
+  });
+
+  it("exports the bounded full-estate snapshot surface", () => {
+    expect(createCaldermereBoundedSnapshot).toBeTypeOf("function");
+    expect(validateCaldermereBoundedSnapshot).toBeTypeOf("function");
+    expectTypeOf<CaldermereBoundedSnapshot>().toBeObject();
   });
 
   it("exports the primary public contracts", () => {

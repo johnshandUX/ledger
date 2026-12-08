@@ -6,9 +6,9 @@ import { BANK_BUSINESS_ID, bankFinanceEnvironment } from "../../../src/finance/e
 import { isEligiblePaymentSourceAccount } from "../../../src/finance/payment-sources";
 import { maskAccountNumber } from "../../../src/presentation/payments";
 import { ProductShell } from "../../ProductShell";
-import { PaymentsV2Prototype } from "./PaymentsV2Prototype";
+import { TemporalPaymentsV2Prototype } from "./TemporalPaymentsV2Prototype";
 import { prototypeRecipientGroups } from "./prototype-recipient-groups";
-import { getPrototypeBusinessDate, isPaymentsV2PrototypeAvailable } from "./prototype-model";
+import { isPaymentsV2PrototypeAvailable } from "./prototype-model";
 import type { PrototypeAccount, PrototypeRecipient } from "./prototype-model";
 import "../../accounts.css";
 import "./prototype.css";
@@ -47,15 +47,12 @@ export default function PaymentsV2PrototypePage() {
     maskedIdentifier: maskAccountNumber(recipient.accountNumber),
     currency: "GBP",
   }));
-  const referenceDate = getPrototypeBusinessDate();
-
   return (
     <ProductShell activeRoute="payments">
-      <PaymentsV2Prototype
+      <TemporalPaymentsV2Prototype
         accounts={accounts}
         recipients={recipients}
         recipientGroups={prototypeRecipientGroups}
-        referenceDate={referenceDate}
       />
     </ProductShell>
   );

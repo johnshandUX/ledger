@@ -9,9 +9,8 @@ import { getBankOrganisationAccess } from "../../src/finance/organisations";
 import { amountInputToMinor, resolveReportPeriod, type ReportConfiguration } from "../../src/reporting/configuration";
 import { reportingConversationInterpreter, type ReportingConversationAction, type ReportingConversationContext } from "../../src/reporting/conversation";
 import { queryTransactionsForReport } from "../../src/reporting/query";
-import { calendarDateInTimeZone } from "../../src/reporting/schedule";
 import { useBankOrganisation } from "../BankOrganisationProvider";
-import { useBankState } from "../BankStateProvider";
+import { useBankState, useDemoTemporalContext } from "../BankStateProvider";
 import { useReportingDispatch } from "../ReportingStateProvider";
 import { useEffectiveAccounts } from "../useBankEffectiveState";
 import { reportSuggestions } from "./reporting-data";
@@ -23,9 +22,9 @@ export function ReportRequestInput({ today }: Readonly<{ today?: string }>) {
   const { activeOrganisationId, activeMembership } = useBankOrganisation();
   const reportingDispatch = useReportingDispatch();
   const [request, setRequest] = useState("");
-  const [runtimeToday, setRuntimeToday] = useState(today ?? "");
+  const { businessDate } = useDemoTemporalContext();
+  const runtimeToday = today ?? businessDate;
   const responseRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (today) return; const timer = window.setTimeout(() => setRuntimeToday(calendarDateInTimeZone(new Date())), 0); return () => window.clearTimeout(timer); }, [today]);
   const dataOrganisationId = getBankOrganisationAccess(activeOrganisationId, activeMembership.userId)!.financialDataSourceBusinessId;
   const dataset = useMemo(() => ({ ...baseline, accounts: effectiveAccounts }), [baseline, effectiveAccounts]);
   const context = useMemo<ReportingConversationContext>(() => ({

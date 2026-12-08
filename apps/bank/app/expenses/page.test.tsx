@@ -2,13 +2,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { BankStateProvider } from "../BankStateProvider";
 import ExpensesPage from "./page";
-import { getExpensesOverviewModel } from "./expense-data";
+import { caldermereDataset } from "@johnshandux/ledger-synthetic-finance";
+import { createExpenseReportingPeriod, getExpensesOverviewModel } from "./expense-data";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 describe("Expenses overview", () => {
   it("uses the accepted selectors for organisation and team reporting", () => {
-    const model = getExpensesOverviewModel();
+    const model = getExpensesOverviewModel(caldermereDataset, createExpenseReportingPeriod(caldermereDataset, "2026-10-07"));
     expect(model.teams).toHaveLength(5);
     expect(model.summary.activeCardCount).toBe(29);
     expect(model.summary.attention.missingReceipts).toBe(16);

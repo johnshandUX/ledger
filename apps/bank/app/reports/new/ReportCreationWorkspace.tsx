@@ -6,14 +6,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AlertDescription, Button, Checkbox, Input, Radio, Select } from "@johnshandux/ledger-design-system";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@johnshandux/ledger-design-system/dialog";
 import { DataTable, type DataTableColumn, type DataTableState } from "@johnshandux/ledger-design-system/data-table";
-import type { BankAccount } from "../../../src/finance/accounts";
+import type { Account } from "@johnshandux/ledger-synthetic-finance";
 import { getBankOrganisationAccess } from "../../../src/finance/organisations";
 import { isReportingAccountEligible, queryTransactionsForReport } from "../../../src/reporting/query";
 import { downloadReportOutput } from "../../../src/reporting/csv";
 import { createMonthlySchedule, generateOneOffReport } from "../../../src/reporting/operations";
-import { calendarDateInTimeZone } from "../../../src/reporting/schedule";
 import type { GeneratedReportOutput } from "../../../src/reporting/types";
-import { useBankState } from "../../BankStateProvider";
+import { useBankState, useCaptureActionTimestamp, useDemoTemporalContext } from "../../BankStateProvider";
 import { useBankOrganisation } from "../../BankOrganisationProvider";
 import { useReportingDispatch, useReportingIdSource, useReportingState } from "../../ReportingStateProvider";
 import { useEffectiveAccounts } from "../../useBankEffectiveState";
@@ -23,20 +22,20 @@ const periodLabels = { "last-month": "Last month", "last-three-complete-months":
 const directionLabels = { all: "All transactions", incoming: "Incoming", outgoing: "Outgoing" } as const;
 const dayOptions = [{ label: "1st of the month", value: "1" }, { label: "5th of the month", value: "5" }, { label: "15th of the month", value: "15" }, { label: "Last day of the month", value: "last" }];
 
-function isEligible(account: BankAccount) { return isReportingAccountEligible(account); }
-function accountMatchesQuery(account: BankAccount, query: string) {
+function isEligible(account: Account) { return isReportingAccountEligible(account); }
+function accountMatchesQuery(account: Account, query: string) {
   const normalized = query.trim().toLocaleLowerCase("en-GB");
   return !normalized || [account.name, account.accountNumber, account.currency].some(value => value?.toLocaleLowerCase("en-GB").includes(normalized));
 }
 
-const accountColumns: readonly DataTableColumn<BankAccount>[] = [
+const accountColumns: readonly DataTableColumn<Account>[] = [
   { id: "name", label: "Account name", header: "Account name", cell: ({ row }) => <strong>{row.name}</strong>, sort: { value: row => row.name } },
   { id: "number", label: "Account number", header: "Account number", nowrap: true, cell: ({ row }) => <span className="account-identifier">{row.accountNumber ?? row.id}</span> },
   { id: "currency", label: "Currency", header: "Currency", cell: ({ row }) => row.currency, sort: { value: row => row.currency } },
   { id: "status", label: "Status", header: "Status", cell: ({ row }) => row.status === "closed" ? <span>Closed — unavailable</span> : row.status === "restricted" ? "Restricted" : "Active", sort: { value: row => row.status } },
 ];
 
-function AccountSelection({ accounts, selectedIds, onConfirm }: { accounts: readonly BankAccount[]; selectedIds: readonly string[]; onConfirm: (ids: readonly string[]) => void }) {
+function AccountSelection({ accounts, selectedIds, onConfirm }: { accounts: readonly Account[]; selectedIds: readonly string[]; onConfirm: (ids: readonly string[]) => void }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ReadonlySet<string>>(new Set(selectedIds));
   const [state, setState] = useState<DataTableState>({ query: "", filters: {}, pageIndex: 0, pageSize: 10 });
@@ -81,9 +80,11 @@ function AccountSelection({ accounts, selectedIds, onConfirm }: { accounts: read
   </div>;
 }
 
-export function ReportCreationWorkspace({ accounts, today }: { accounts: readonly BankAccount[]; today?: string }) {
+export function ReportCreationWorkspace({ today }: { accounts?: readonly Account[]; today?: string }) {
   const router = useRouter();
   const { baseline } = useBankState();
+  const temporalContext = useDemoTemporalContext();
+  const captureActionTimestamp = useCaptureActionTimestamp();
   const effectiveAccountRecords = useEffectiveAccounts();
   const { activeOrganisationId, activeMembership } = useBankOrganisation();
   const dataOrganisationId = getBankOrganisationAccess(activeOrganisationId, activeMembership.userId)!.financialDataSourceBusinessId;
@@ -91,24 +92,18 @@ export function ReportCreationWorkspace({ accounts, today }: { accounts: readonl
   const reportingState = useReportingState();
   const nextId = useReportingIdSource();
   const [configuration, setConfiguration] = useState<ReportConfiguration>(() => reportingState.assistedConfiguration ?? initialReportConfiguration);
-  const [runtimeToday, setRuntimeToday] = useState(today ?? "");
   const [showFilters, setShowFilters] = useState(() => Boolean(reportingState.assistedConfiguration?.filters.minimumAmount || reportingState.assistedConfiguration?.filters.maximumAmount || reportingState.assistedConfiguration?.filters.currency));
   const [submittingSchedule, setSubmittingSchedule] = useState(false);
   const submittingScheduleRef = useRef(false);
   const [success, setSuccess] = useState<{ kind: "report"; name: string; output: GeneratedReportOutput }>();
   const successRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (today) return;
-    const timer = window.setTimeout(() => setRuntimeToday(calendarDateInTimeZone(new Date())), 0);
-    return () => window.clearTimeout(timer);
-  }, [today]);
   useEffect(() => { if (reportingState.assistedConfiguration) reportingDispatch({ type: "assisted-configuration-consumed" }); }, [reportingDispatch, reportingState.assistedConfiguration]);
-  const effectiveToday = today ?? runtimeToday;
-  const errors = useMemo(() => effectiveToday ? validateReportConfiguration(configuration, effectiveToday) : { today: "Preparing the reporting date." }, [configuration, effectiveToday]);
+  const effectiveToday = today ?? temporalContext.businessDate;
+  const errors = useMemo(() => validateReportConfiguration(configuration, effectiveToday), [configuration, effectiveToday]);
   const update = (changes: Partial<ReportConfiguration>) => { setSuccess(undefined); setConfiguration(current => ({ ...current, ...changes })); };
   const recurring = configuration.mode === "recurring";
   const ready = Object.keys(errors).length === 0;
-  const displayAccounts = useMemo(() => accounts.map(account => ({ ...account, ...effectiveAccountRecords.find(record => record.id === account.id) })), [accounts, effectiveAccountRecords]);
+  const displayAccounts = effectiveAccountRecords;
   const reportingDataset = useMemo(() => ({ ...baseline, accounts: effectiveAccountRecords }), [baseline, effectiveAccountRecords]);
   const selectedCurrencies = [...new Set(displayAccounts.filter(account => configuration.selectedAccountIds.includes(account.id)).map(account => account.currency))];
   const resolvedPeriod = useMemo(() => ready ? resolveReportPeriod(configuration.period, effectiveToday) : undefined, [configuration.period, effectiveToday, ready]);
@@ -120,7 +115,8 @@ export function ReportCreationWorkspace({ accounts, today }: { accounts: readonl
   useEffect(() => { if (success) successRef.current?.focus(); }, [success]);
   const submit = () => {
     if (!ready || success || submittingScheduleRef.current) return;
-    const dependencies = { now: new Date(), referenceDate: effectiveToday, nextId };
+    const actionTimestamp = captureActionTimestamp();
+    const dependencies = { now: new Date(actionTimestamp.instant), referenceDate: effectiveToday, nextId };
     if (recurring) {
       submittingScheduleRef.current = true;
       setSubmittingSchedule(true);

@@ -42,6 +42,25 @@ if (typeof publicModule.createFinanceQueryContext !== "function") {
   throw new Error("Package root does not export the read-only finance query context.");
 }
 if (
+  typeof publicModule.createDemoTemporalContext !== "function" ||
+  typeof publicModule.calendarDateInTimeZone !== "function"
+) {
+  throw new Error("Package root does not export the temporal contract.");
+}
+if (
+  typeof publicModule.createCaldermereCanonicalPilot !== "function" ||
+  typeof publicModule.validateCanonicalPilot !== "function" ||
+  typeof publicModule.canonicalEventIdentity !== "function"
+) {
+  throw new Error("Package root does not export the isolated canonical pilot surface.");
+}
+if (
+  typeof publicModule.createCaldermereBoundedSnapshot !== "function" ||
+  typeof publicModule.validateCaldermereBoundedSnapshot !== "function"
+) {
+  throw new Error("Package root does not export the bounded full-estate snapshot surface.");
+}
+if (
   publicModule.additionalAccessCatalogue?.[0]?.id !== "developer" ||
   typeof publicModule.getAdditionalAccessById !== "function" ||
   typeof publicModule.getRoles !== "function" ||

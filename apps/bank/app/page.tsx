@@ -1,13 +1,10 @@
 import Link from "next/link";
 import "./accounts.css";
-import { getBankAccountOverview } from "../src/finance/accounts";
 import { ProductShell } from "./ProductShell";
 import { AccountsDataTable } from "./AccountsDataTable";
 import { FinancialSummary } from "./FinancialSummary";
 
 export default function Home() {
-  const { accounts } = getBankAccountOverview();
-
   return (
     <ProductShell activeRoute="accounts">
       <div className="page">
@@ -19,7 +16,7 @@ export default function Home() {
         <FinancialSummary />
 
         <section className="accounts-list">
-          <AccountsDataTable accounts={accounts} />
+          <AccountsDataTable />
         </section>
       </div>
     </ProductShell>

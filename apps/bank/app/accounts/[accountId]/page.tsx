@@ -1,7 +1,4 @@
-import { notFound } from "next/navigation";
 import "../../accounts.css";
-import { getBankAccountById } from "../../../src/finance/accounts";
-import { getBankTransactionsForAccount } from "../../../src/finance/transactions";
 import { ProductShell } from "../../ProductShell";
 import { AccountDetailsExperience } from "./AccountDetailsExperience";
 
@@ -13,16 +10,15 @@ export default async function AccountPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { accountId } = await params;
+  if (!caldermereDataset.accounts.some(account => account.id === accountId)) notFound();
   const resolvedSearchParams = searchParams ? await searchParams : {};
-  const account = getBankAccountById(accountId);
-  if (!account) notFound();
-  const transactions = getBankTransactionsForAccount(account.id);
-
   return (
     <ProductShell activeRoute="accounts">
       <div className="page account-page">
-        <AccountDetailsExperience accountId={account.id} transactions={transactions} initialSearchParams={resolvedSearchParams} />
+        <AccountDetailsExperience accountId={accountId} initialSearchParams={resolvedSearchParams} />
       </div>
     </ProductShell>
   );
 }
+import { notFound } from "next/navigation";
+import { caldermereDataset } from "@johnshandux/ledger-synthetic-finance";

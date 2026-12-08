@@ -1,12 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BankStateProvider } from "./BankStateProvider";
-import CashflowPage from "./cashflow/page";
 import TaxPage from "./tax/page";
 import TreasuryPage from "./treasury/page";
 
 const workspaces = [
-  ["Cashflow", "Understand your cash position, anticipate what’s coming and plan ahead.", "/cashflow", CashflowPage],
   ["Tax", "Keep track of tax commitments and important dates.", "/tax", TaxPage],
   ["Treasury", "Manage liquidity, funding and financial risk across your organisation.", "/treasury", TreasuryPage],
 ] as const;

@@ -1,8 +1,8 @@
 # Dynamic Synthetic Data V1 — charter-aligned architecture
 
-Status: Phase 0 contracts and the Phase 1 temporal foundation are retained. The original canonical pilot is preserved as evidence and the charter-aligned Phase 2 bounded full-estate snapshot is implemented in isolation. Production dynamic financial generation remains inactive pending explicit human approval.
+**Status:** Phases 0–3 are complete and accepted. Independent technical review returned ACCEPT and human visual approval was granted on 8 December 2026. BANK-01 through BANK-06 are closed. Standard build, deployment and deployed smoke verification are tracked separately in the [Phase 3 activation record](phase-3-activation.md).
 
-This contract set formalises Ledger's hybrid synthetic-finance direction under the [Ledger Bank Product and Architecture Charter](../LEDGER-BANK-CHARTER.md). Stable Caldermere identities and compatible curated scenarios remain; subsequent phases may generate a deterministic, bounded and reconciled snapshot from a frozen temporal context and canonical customer-account postings.
+This contract set formalises Ledger's hybrid synthetic-finance direction under the [Ledger Bank Product and Architecture Charter](../LEDGER-BANK-CHARTER.md). The accepted runtime retains stable Caldermere identities and generates a deterministic, bounded and reconciled snapshot from a frozen temporal context and canonical customer-account postings.
 
 ## Contract set
 
@@ -19,6 +19,7 @@ This contract set formalises Ledger's hybrid synthetic-finance direction under t
 - [Phase 1 implementation record](phase-1-implementation.md)
 - [Phase 2 canonical pilot implementation record](phase-2-canonical-pilot.md)
 - [Phase 2 bounded full-estate implementation record](phase-2-bounded-full-estate.md)
+- [Phase 3 activation, remediation and final acceptance record](phase-3-activation.md)
 
 ## Authority and boundaries
 

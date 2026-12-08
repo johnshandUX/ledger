@@ -1,5 +1,16 @@
-import { WorkspacePlaceholderPage } from "../WorkspacePlaceholderPage";
+import { ProductShell } from "../ProductShell";
+import { CashflowExperience } from "./CashflowExperience";
+import "./cashflow.css";
 
 export default function CashflowPage() {
-  return <WorkspacePlaceholderPage route="cashflow" title="Cashflow" description="Understand your cash position, anticipate what’s coming and plan ahead." />;
+  return (
+    <ProductShell activeRoute="cashflow">
+      <div className="cashflow-page">
+        <header className="cashflow-page-header">
+          <h1>Cashflow</h1>
+        </header>
+        <CashflowExperience />
+      </div>
+    </ProductShell>
+  );
 }

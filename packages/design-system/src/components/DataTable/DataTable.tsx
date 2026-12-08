@@ -222,7 +222,7 @@ export function DataTable<TData, TFilterId extends string = string>({
   const [isHorizontallyScrollable, setIsHorizontallyScrollable] = useState(false);
   const [columnWidths, setColumnWidths] = useState<readonly number[]>([]);
   useMemo(() => {
-    if (import.meta.env.DEV || import.meta.env.MODE === "test") {
+    if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
       validateConfiguration(rows, columns, getRowId, filters, pageSizeOptions);
     }
   }, [rows, columns, getRowId, filters, pageSizeOptions]);

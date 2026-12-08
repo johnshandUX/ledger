@@ -1,8 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BankStateProvider } from "../../../BankStateProvider";
-import { getExpenseTeamModel, getExpenseTeamStaticParams } from "../../expense-data";
+import { caldermereDataset } from "@johnshandux/ledger-synthetic-finance";
+import { createExpenseReportingPeriod, getExpenseTeamModel } from "../../expense-data";
 import ExpenseTeamPage from "./page";
+
+const period = createExpenseReportingPeriod(caldermereDataset, "2026-10-07");
+const getExpenseTeamStaticParams = () => caldermereDataset.expenseTeams.map(({ id }) => ({ teamId: id }));
 
 async function renderTeam(teamId: string) {
   return renderToStaticMarkup(<BankStateProvider>{await ExpenseTeamPage({ params: Promise.resolve({ teamId }) })}</BankStateProvider>);
@@ -16,7 +20,7 @@ describe("Expense team detail", () => {
   });
 
   it("shows the correct Marketing position and cross-team attribution", async () => {
-    const model = getExpenseTeamModel("expense-team-marketing")!;
+    const model = getExpenseTeamModel(caldermereDataset, period, "expense-team-marketing")!;
     const sana = model.cardholders.find(({ cardholder }) => cardholder.displayName === "Sana Ali")!;
     expect(sana.primaryTeam.name).toBe("Operations");
     expect(sana.attributedCards).toHaveLength(1);
@@ -43,7 +47,7 @@ describe("Expense team detail", () => {
   });
 
   it("shows one company-level status per cardholder in both responsive presentations", async () => {
-    const model = getExpenseTeamModel("expense-team-operations")!;
+    const model = getExpenseTeamModel(caldermereDataset, period, "expense-team-operations")!;
     const html = await renderTeam("expense-team-operations");
     expect(model.cardholders.find(({ cardholder }) => cardholder.displayName === "Daniel Okafor")?.cardholder.status).toBe("frozen");
     expect(model.cardholders.find(({ cardholder }) => cardholder.displayName === "Jack Murphy")?.cardholder.status).toBe("pending_activation");

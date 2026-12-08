@@ -3,16 +3,16 @@
 import { getLatestBalanceForAccount } from "../../../src/finance/accounts";
 import { getPaymentSourceEligibility } from "../../../src/finance/payment-sources";
 import { maskAccountNumber } from "../../../src/presentation/payments";
-import { useEffectiveAccounts, useEffectiveBalances } from "../../useBankEffectiveState";
+import { useEffectiveAccounts, useEffectiveBalances, useEffectiveBeneficiaries } from "../../useBankEffectiveState";
+import { useDemoTemporalContext } from "../../BankStateProvider";
 import { PaymentsV2Prototype } from "../../dev/payments-v2/PaymentsV2Prototype";
 import type { PrototypeAccount, PrototypeRecipient, PrototypeRecipientGroup } from "../../dev/payments-v2/prototype-model";
 
 type PaymentsV2EntryProps = Readonly<{
   requestedSourceAccountId?: string;
   sourceAccountRequested: boolean;
-  recipients: readonly PrototypeRecipient[];
+  recipients?: readonly PrototypeRecipient[];
   recipientGroups: readonly PrototypeRecipientGroup[];
-  referenceDate: string;
 }>;
 
 export function PaymentsV2Entry({
@@ -20,10 +20,14 @@ export function PaymentsV2Entry({
   sourceAccountRequested,
   recipients,
   recipientGroups,
-  referenceDate,
 }: PaymentsV2EntryProps) {
+  const { businessDate: referenceDate } = useDemoTemporalContext();
   const effectiveAccounts = useEffectiveAccounts();
   const effectiveBalances = useEffectiveBalances();
+  const effectiveBeneficiaries = useEffectiveBeneficiaries();
+  const resolvedRecipients: readonly PrototypeRecipient[] = recipients ?? effectiveBeneficiaries
+    .filter(recipient => recipient.currency === "GBP")
+    .map(recipient => ({ ...recipient, maskedIdentifier: maskAccountNumber(recipient.accountNumber), currency: "GBP" }));
 
   const accounts: PrototypeAccount[] = effectiveAccounts.flatMap((account) => {
     if (!getPaymentSourceEligibility(account).eligible || !account.accountNumber) return [];
@@ -63,7 +67,7 @@ export function PaymentsV2Entry({
   return (
     <PaymentsV2Prototype
       accounts={accounts}
-      recipients={recipients}
+      recipients={resolvedRecipients}
       recipientGroups={recipientGroups}
       referenceDate={referenceDate}
       initialSourceAccountId={initialSourceAccountId}

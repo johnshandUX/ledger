@@ -16,6 +16,7 @@ describe("Reporting homepage", () => {
     expect(html).toContain('aria-selected="true"');
     expect(html).toContain("Connected reporting");
     expect(html).toContain("Monthly transaction report");
+    expect(html).toContain("1 July – 30 September 2026");
     expect(html).toContain("Create report");
     expect(html).toContain('href="/reports/new"');
     expect(html).not.toContain("Simulated connection for demonstration");

@@ -1,10 +1,8 @@
 # Charter-aligned implementation roadmap
 
-Status: proposed revision for human approval. No new runtime implementation is authorised by this document.
+**Status:** Phases 0–3 are complete and accepted. Independent technical acceptance and human visual approval were recorded on 8 December 2026. Phase 4 is retired as a mandatory standalone phase. See the [Phase 3 activation record](phase-3-activation.md) for acceptance evidence and release verification.
 
-This roadmap is governed by the [Ledger Bank Product and Architecture Charter](../LEDGER-BANK-CHARTER.md) and [EDS-001](../EDS-001-ephemeral-demo-state.md). It preserves the Phase 1 temporal foundation and the current Bank runtime. The isolated Phase 2 pilot remains implementation evidence; it is not authorised for production activation.
-
-Human approval is required before implementation and at each activation boundary. No phase may expose a mixture of legacy and generated financial authorities that produces contradictory balances, transactions, payments, Expenses, Cashflow or Reports.
+The [Ledger Bank Product and Architecture Charter](../LEDGER-BANK-CHARTER.md) and [EDS-001](../EDS-001-ephemeral-demo-state.md) govern future changes. The isolated accumulated-history pilot is retained as evidence. The accepted Bank runtime uses the bounded full-estate snapshot.
 
 ## Executive assessment
 
@@ -83,7 +81,7 @@ Home and integration data join the contract only where the existing interface re
 
 ## Phase 0 — contracts
 
-**Status:** completed; revised by this charter-alignment review.
+**Status:** complete and accepted.
 
 - **User experience objective:** define enough temporal and financial authority to support a coherent current customer.
 - **Implementation scope:** contracts, invariants, account policy, activity policy, fixtures and performance review thresholds.
@@ -96,7 +94,7 @@ Home and integration data join the contract only where the existing interface re
 
 ## Phase 1 — shared temporal foundation
 
-**Status:** implemented and retained unchanged.
+**Status:** complete and accepted.
 
 - **User experience objective:** one stable concept of “now” for future current-looking experiences.
 - **Implementation scope:** immutable temporal context, Europe/London date, fixed injection, server/client bootstrap agreement, navigation stability and explicit action time.
@@ -109,7 +107,7 @@ Home and integration data join the contract only where the existing interface re
 
 ## Phase 2 — bounded full-estate snapshot and relationship proof
 
-**Status:** implemented in isolation; awaiting human review. The existing seven-account accumulated-history pilot is preserved as evidence and is not the runtime path.
+**Status:** complete and accepted.
 
 - **User experience objective:** prove that a complete Caldermere snapshot can look current and reconcile without elapsed-year simulation.
 - **Implementation scope:** adapt or replace the pilot boundary logic with direct 12-month generation; cover all account families, 28 representative histories and two approved empty states; generate current completed/outstanding/scheduled payments; add only the card/expense relationships needed by existing Expenses; derive Cashflow history/forecast inputs; generate reporting-ready and current administrative temporal facts. Keep this package-isolated until the complete coherence gate passes.
@@ -125,7 +123,7 @@ Phase 2 should not spend further time perfecting isolated checkpoint or long-his
 
 ## Phase 3 — coherent Bank activation and integrated demonstration
 
-**Status:** proposed; earliest integrated demonstration milestone.
+**Status:** complete and accepted.
 
 - **User experience objective:** a stakeholder can open Ledger Bank at an injected current or future date and see one coherent active customer across every existing represented workspace.
 - **Implementation scope:** switch financial valuation to `context-reference`; initialise the generated baseline once; atomically migrate Bank adapters for Accounts, Transaction History, Payments, Expenses, Cashflow and Reporting; migrate Admin/Home/Integrations temporal facts where represented; retain existing interfaces and design-system usage.
@@ -137,18 +135,9 @@ Phase 2 should not spend further time perfecting isolated checkpoint or long-his
 - **Explicit exclusions:** new interface features, durable records, live rates, real integrations, background schedules, continuous simulation and speculative optimisation.
 - **Observable contribution:** first end-to-end current-looking Ledger Bank demonstration. This is the earliest safe runtime milestone because activation occurs only after all financial consumers share one authority.
 
-## Phase 4 — ephemeral journeys and measured hardening
+## Phase 4 — retired as a standalone phase
 
-**Status:** proposed and feature-led.
-
-- **User experience objective:** approved interactive journeys update every dependent workspace consistently and remain responsive.
-- **Implementation scope:** add named atomic EDS-001 operations only for approved Payments, Expenses, Reporting or Admin journeys; recalculate affected effective selectors; optimise measured bottlenecks; remove compatibility code made obsolete by coherent activation.
-- **Dependencies:** Phase 3, explicit journey approval and measured performance evidence.
-- **Required invariants:** `EDS-001`, applicable payment/card/reporting rules, baseline immutability, atomicity, navigation persistence and refresh reset.
-- **Automated validation:** positive/rejected operation cases, failure injection, idempotency where the journey needs it, cross-route effective-state checks, reload reset, package/client-boundary audit and targeted browser performance measurements.
-- **Human review:** complete representative journeys, inspect feedback and cross-workspace consequences, and review responsive/accessibility behaviour.
-- **Explicit exclusions:** generic mutation engines, durable queues, background processors and optimisation without evidence.
-- **Observable contribution:** credible interactive customer journeys on the current generated baseline.
+Future changes to synthetic behaviour, payment lifecycles, administrative actions and other domain capabilities belong with their respective approved customer experiences. Each journey owns its EDS-001 operations, financial invariants and verification. Unimplemented journeys are product dependencies outside the completed Dynamic Synthetic Data V1 scope. Measured performance work may accompany an approved experience.
 
 ## Earliest integrated demonstration milestone
 
@@ -194,13 +183,6 @@ At every context validate:
 
 No test may depend on intervening application usage, stored records, background simulation or manual fixture updates.
 
-## Remaining decisions requiring human approval
+## Programme closure
 
-1. Approve this bounded snapshot architecture and supersession of mandatory accumulated-history/checkpoint requirements.
-2. Approve controlled-current versus controlled-opening policy by account family.
-3. Decide which existing exceptional curated events remain valuable in a reference-relative snapshot.
-4. Confirm the minimal card settlement convention and sign needed by the existing Expenses experience.
-5. Confirm which payment scheduling claims require bank-holiday handling beyond weekends and standard England/Wales working days.
-6. Approve the Phase 3 coherent activation plan after full-estate evidence and browser measurements exist.
-
-No item authorises implementation until the human Ledger project owner explicitly approves the relevant phase.
+Technical acceptance covers the bounded architecture and coherent Bank activation. Human visual approval was granted on 8 December 2026. The remaining release checks are the standard production build and verification of the deployed commit and representative production journeys.

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
 import { Button } from "@johnshandux/ledger-design-system";
 
 import { getLatestBalanceForAccount } from "../../../src/finance/accounts";
@@ -9,11 +10,12 @@ import { getPaymentSourceEligibility } from "../../../src/finance/payment-source
 import { formatAccountType, formatUpdatedAt } from "../../../src/presentation/accountDetail";
 import { formatMinorCurrencyAmount } from "../../../src/presentation/money";
 import { useEffectiveAccountById, useEffectiveBalances } from "../../useBankEffectiveState";
+import { useBankState } from "../../BankStateProvider";
 import { TransactionHistory } from "./TransactionHistory";
 
 type AccountDetailsExperienceProps = Readonly<{
   accountId: string;
-  transactions: readonly BankTransaction[];
+  transactions?: readonly BankTransaction[];
   initialSearchParams?: Record<string, string | string[] | undefined>;
 }>;
 
@@ -23,8 +25,22 @@ export function AccountDetailsExperience({
   initialSearchParams = {},
 }: AccountDetailsExperienceProps) {
   const account = useEffectiveAccountById(accountId);
+  const { baseline } = useBankState();
   const balances = useEffectiveBalances();
   const balance = getLatestBalanceForAccount(balances, accountId);
+  const projectedTransactions = useMemo(() => {
+    if (transactions) return transactions;
+    const counterpartyNames = new Map(baseline.counterparties.map(({ id, name }) => [id, name]));
+    const paymentReferences = new Map(baseline.payments.map(({ id, reference }) => [id, reference]));
+    return baseline.transactions
+      .filter(transaction => transaction.accountId === accountId)
+      .map(transaction => ({
+        ...transaction,
+        counterpartyName: transaction.counterpartyId ? counterpartyNames.get(transaction.counterpartyId) : undefined,
+        reference: transaction.paymentId ? paymentReferences.get(transaction.paymentId) : undefined,
+      }))
+      .sort((left, right) => right.bookedAt.localeCompare(left.bookedAt));
+  }, [accountId, baseline, transactions]);
 
   if (!account || !balance) {
     return (
@@ -85,7 +101,7 @@ export function AccountDetailsExperience({
 
       <section className="transactions" aria-labelledby="transactions-heading">
         <div className="section-heading"><h2 id="transactions-heading">Transaction history</h2></div>
-        <TransactionHistory key={account.id} transactions={[...transactions]} initialSearchParams={initialSearchParams} />
+        <TransactionHistory key={account.id} transactions={[...projectedTransactions]} initialSearchParams={initialSearchParams} />
       </section>
     </>
   );

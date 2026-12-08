@@ -8,7 +8,8 @@
     "build:app": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify:temporal-lifecycle": "node scripts/verify-temporal-lifecycle.mjs"
   },
   "dependencies": {
     "@johnshandux/ledger-design-system": "^1.2.0",

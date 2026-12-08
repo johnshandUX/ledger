@@ -5,7 +5,7 @@ import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Payment } from "@johnshandux/ledger-synthetic-finance";
-import { bankFinanceEnvironment } from "../src/finance/environment";
+import { bankFinanceEnvironment, createBankDemoTemporalContext } from "../src/finance/environment";
 import type { BankEphemeralAction } from "../src/state/ephemeral-state";
 import {
   BankStateProvider,
@@ -92,8 +92,9 @@ async function mountProvider(
 
 describe("BankStateProvider", () => {
   it("hydrates with the same deterministic baseline and empty overlay", async () => {
+    const temporalContext = createBankDemoTemporalContext("2027-01-15T12:00:00Z");
     const serverHtml = renderToString(
-      <BankStateProvider>
+      <BankStateProvider temporalContext={temporalContext}>
         <StateProbe route="accounts" />
       </BankStateProvider>,
     );
@@ -106,7 +107,7 @@ describe("BankStateProvider", () => {
     await act(async () => {
       root = hydrateRoot(
         container,
-        <BankStateProvider>
+        <BankStateProvider temporalContext={temporalContext}>
           <StateProbe route="accounts" />
         </BankStateProvider>,
       );

@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
+import { calendarDateInTimeZone } from "@johnshandux/ledger-synthetic-finance";
 import { useEffectiveAccounts, useEffectiveBeneficiaries, useEffectivePaymentApprovals, useEffectivePayments } from "../useBankEffectiveState";
-import { BANK_FINANCE_AS_OF } from "../../src/finance/environment";
+import { useDemoTemporalContext } from "../BankStateProvider";
 import type { BankPayment } from "../../src/finance/payments";
 import { PaymentsDataTable } from "./PaymentsDataTable";
 
 export function EffectivePaymentsOverview() {
+  const { businessDate } = useDemoTemporalContext();
   const payments = useEffectivePayments();
   const accounts = useEffectiveAccounts();
   const beneficiaries = useEffectiveBeneficiaries();
@@ -26,7 +28,7 @@ export function EffectivePaymentsOverview() {
   const outstandingApprovals = approvals.filter(({ status }) => status === "pending");
   const paymentsAwaitingApproval = new Set(outstandingApprovals.map(({ paymentId }) => paymentId)).size;
   const completedToday = payments.filter(({ status, completedAt }) =>
-    status === "completed" && completedAt?.slice(0, 10) === BANK_FINANCE_AS_OF.slice(0, 10),
+    status === "completed" && completedAt && calendarDateInTimeZone(completedAt) === businessDate,
   ).length;
 
   return <>

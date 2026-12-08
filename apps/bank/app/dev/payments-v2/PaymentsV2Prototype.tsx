@@ -6,7 +6,7 @@ import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogTri
 import { Icon } from "@johnshandux/ledger-design-system/icons";
 import { formatMinorCurrencyAmount } from "../../../src/presentation/money";
 import { MultipleRecipientSelection } from "./MultipleRecipientSelection";
-import { filterPrototypeOptions, getPrototypeBusinessDate, isPrototypeFutureDate, parsePrototypeGbpAmount } from "./prototype-model";
+import { filterPrototypeOptions, isPrototypeFutureDate, parsePrototypeGbpAmount } from "./prototype-model";
 import type {
   PrototypeAccount,
   PrototypeRecipient,
@@ -37,7 +37,7 @@ export function PaymentsV2Prototype({
   accounts: readonly PrototypeAccount[];
   recipients?: readonly PrototypeRecipient[];
   recipientGroups?: readonly PrototypeRecipientGroup[];
-  referenceDate?: string;
+  referenceDate: string;
   initialSourceAccountId?: string;
   requireSourceAccountSelection?: boolean;
   sourceAccountSelectionError?: string;
@@ -64,10 +64,6 @@ export function PaymentsV2Prototype({
   const subviewHeadingRef = useRef<HTMLHeadingElement>(null);
   const restoreFocusTarget = useRef<"add-recipient" | "continue-recipients" | undefined>(undefined);
   const account = accounts.find(({ id }) => id === accountId);
-  const effectiveReferenceDate = useMemo(
-    () => referenceDate ?? getPrototypeBusinessDate(),
-    [referenceDate],
-  );
   const allRecipients = useMemo(
     () => [...recipients, ...temporaryRecipients],
     [recipients, temporaryRecipients],
@@ -178,7 +174,7 @@ export function PaymentsV2Prototype({
             error={amountError}
             canContinue={canContinue}
             schedule={schedule}
-            referenceDate={effectiveReferenceDate}
+            referenceDate={referenceDate}
             onBlur={() => setAmountTouched(true)}
             onValueChange={(value) => {
               setAmount(value);

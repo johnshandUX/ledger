@@ -10,6 +10,7 @@ import { initialReportConfiguration } from "../../../src/reporting/configuration
 import { ReportCreationWorkspace } from "./ReportCreationWorkspace";
 
 const push = vi.fn();
+const actionTimeSource = vi.fn(() => new Date("2026-11-12T10:00:00Z"));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 let container: HTMLDivElement;
@@ -17,11 +18,12 @@ let root: Root;
 
 beforeEach(async () => {
   push.mockClear();
+  actionTimeSource.mockClear();
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(async () => root.render(<BankStateProvider><ReportingStateProvider><ReportCreationWorkspace accounts={getBankAccounts()} today="2026-11-12" /></ReportingStateProvider></BankStateProvider>));
+  await act(async () => root.render(<BankStateProvider actionTimeSource={actionTimeSource}><ReportingStateProvider><ReportCreationWorkspace accounts={getBankAccounts()} today="2026-11-12" /></ReportingStateProvider></BankStateProvider>));
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; });
 
@@ -132,6 +134,7 @@ describe("ReportCreationWorkspace", () => {
     expect(container.textContent).toContain("Report created");
     expect(container.textContent).toContain("Download CSV");
     expect(button("Generate report").disabled).toBe(true);
+    expect(actionTimeSource).toHaveBeenCalledTimes(1);
   });
 
   it("creates an active monthly schedule when recurrence requirements are complete", async () => {

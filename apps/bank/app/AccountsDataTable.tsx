@@ -80,11 +80,11 @@ export function createAccountsPresentationRowModel(accounts: readonly BankAccoun
   return createDataTableRowModel({ rows: accounts, columns: accountColumns, state, pageSizeOptions: accountPageSizeOptions });
 }
 
-export function AccountsDataTable({ accounts }: { accounts: readonly BankAccount[] }) {
+export function AccountsDataTable({ accounts }: { accounts?: readonly BankAccount[] }) {
   const effectiveAccountRecords = useEffectiveAccounts();
   const effectiveBalances = useEffectiveBalances();
   const effectiveAccounts = useMemo(() => {
-    const sourceById = new Map(accounts.map(account => [account.id, account]));
+    const sourceById = new Map((accounts ?? effectiveAccountRecords).map(account => [account.id, account]));
     const latestBalanceByAccountId = new Map<string, (typeof effectiveBalances)[number]>();
 
     effectiveBalances.forEach(balance => {

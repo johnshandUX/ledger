@@ -63,6 +63,14 @@ Generated records supplement rather than regenerate the anchors. They model recu
 
 Generated history does not recalculate balance snapshots. It also adds no current pending or failed payments and no pending approval actions, preserving Caldermere’s designed current payment and approval summaries.
 
+### Canonical reconciled pilot
+
+Phase 2 adds an isolated canonical customer-account subledger pilot under `src/canonical`. It models versioned financial events, signed integer-minor-unit postings, controlled openings, reproducible checkpoints, paired transfers, and exact-rational synthetic FX. The pilot is deliberately not used by `caldermereDataset`, `createCaldermereDataset()`, Ledger Bank, Cashflow, Expenses, Payments, or Reporting.
+
+`createCaldermereCanonicalPilot()` requires an explicit `DemoTemporalContext`; it never resolves the system clock. The pilot covers seven approved accounts and exists for contract, reconciliation, overlap, and performance validation before a later rollout decision. See [the Phase 2 implementation record](../../docs/architecture/dynamic-synthetic-data-v1/phase-2-canonical-pilot.md) for its boundary and limitations.
+
+The charter-aligned successor is `createCaldermereBoundedSnapshot()`. It generates a complete 30-account, 12-month snapshot directly around a `context-reference` valuation, with 28 populated account histories, current Payments and Expenses, aggregate card settlement, Cashflow inputs, reporting-ready projections and administrative freshness evidence. It supplies the accepted Bank runtime baseline. See the [Phase 3 activation record](../../docs/architecture/dynamic-synthetic-data-v1/phase-3-activation.md).
+
 ## Caldermere scenarios
 
 A scenario is a small deterministic overlay on the enriched Caldermere environment. It changes a focused finance condition without duplicating the company, regenerating its anchors, or mutating the canonical dataset.
@@ -165,6 +173,30 @@ The context exposes typed queries and calculations, not its underlying `FinanceD
 
 ## Current scope
 
+### Cashflow foundation
+
+The package now exposes a Caldermere-specific, server-safe cashflow foundation anchored to
+`2026-10-07` in `Europe/London`. `createCashPositionHistory()` produces 91 synthetic daily closing
+positions for active, unrestricted GBP accounts and reconciles the valuation-date close to their
+canonical ledger snapshots. In Phase 1A those ledger balances are the synthetic end-of-day cash
+measure; they are distinct from available-to-spend balances. The Phase 1B Stage 1 history is an
+explicit deterministic assumption fixture, not a reconstruction from the incomplete transaction
+ledger.
+
+The refined history fixture combines a modest positive operating trend with hand-authored 11-day
+and 17-day variation cycles, avoiding an artificial repeated weekly sawtooth. Four explicit material
+assumptions — a quarterly contract receipt, an equipment supplier run, a project milestone receipt,
+and a payroll and tax run — introduce occasional larger changes. They are exposed on their
+historical days for traceability, are not attributed to the separate transaction records, and remain
+fully reconciled by deriving the opening position from the canonical valuation-date close.
+
+`createCashflowForecast()` produces the following 30 daily closes from that reconciled position.
+It includes eligible GBP scheduled payments as confirmed outflows and versioned fictional weekly
+receipts, supplier runs and monthly operating costs as estimated movements. Its illustrative
+range accumulates 20% of estimated movement amounts symmetrically; it is not a statistical
+confidence interval. Transactions are not read by either calculation, so Caldermere internal
+transfer legs cannot be double-counted at organisation level.
+
 The package provides:
 
 - typed contracts for businesses, legal entities, users, roles, permissions, accounts, balances, transactions, counterparties, beneficiaries, payments, payment approvals, and invoices
@@ -180,4 +212,4 @@ The package provides:
 - currency-safe payment, approval, liquidity, receivables, and snapshot calculations
 - a narrow read-only scenario-aware finance query context for future Playground use
 
-It deliberately does not provide runtime-random data, persistence, mutable simulation sessions, a REST API, AI orchestration, forecasting, FX conversion, or broader accounting systems. Those remain outside v1.
+It deliberately does not provide runtime-random data, persistence, mutable simulation sessions, a REST API, AI orchestration, probabilistic or external forecasting, FX conversion, or broader accounting systems. Those remain outside v1.
