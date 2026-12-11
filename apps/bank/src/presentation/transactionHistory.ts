@@ -1,4 +1,4 @@
-import type { BankTransaction } from "../finance/transactions";
+import { compareTransactionBookings, getBookedCalendarDate, type BankTransaction } from "../finance/transactions";
 
 export type TransactionDirectionFilter = "all" | "credit" | "debit";
 export type TransactionSort = "newest" | "oldest" | "amount-high" | "amount-low";
@@ -35,25 +35,12 @@ export function getDateRangeError(from: string, to: string): string | undefined 
   return undefined;
 }
 
-export function getBookedCalendarDate(bookedAt: string): string {
-  return bookedAt.slice(0, 10);
-}
-
-function compareIds(left: BankTransaction, right: BankTransaction) {
-  return left.id.localeCompare(right.id);
-}
-
 export function compareTransactions(left: BankTransaction, right: BankTransaction, sort: TransactionSort): number {
-  if (sort === "newest" || sort === "oldest") {
-    const dateDifference = left.bookedAt.localeCompare(right.bookedAt);
-    if (dateDifference !== 0) return sort === "newest" ? -dateDifference : dateDifference;
-  } else {
+  if (sort === "amount-high" || sort === "amount-low") {
     const amountDifference = left.amountMinor - right.amountMinor;
     if (amountDifference !== 0) return sort === "amount-high" ? -amountDifference : amountDifference;
-    const dateDifference = right.bookedAt.localeCompare(left.bookedAt);
-    if (dateDifference !== 0) return dateDifference;
   }
-  return compareIds(left, right);
+  return compareTransactionBookings(left, right, sort !== "oldest", left.sessionOrder, right.sessionOrder);
 }
 
 export function collectTransactions(
@@ -69,9 +56,11 @@ export function collectTransactions(
           .some((value) => value.toLocaleLowerCase("en-GB").includes(query));
         if (!searchable) return false;
       }
-      const bookedDate = getBookedCalendarDate(transaction.bookedAt);
-      if (criteria.from && bookedDate < criteria.from) return false;
-      if (criteria.to && bookedDate > criteria.to) return false;
+      if (criteria.from || criteria.to) {
+        const bookedDate = getBookedCalendarDate(transaction.bookedAt);
+        if (criteria.from && bookedDate < criteria.from) return false;
+        if (criteria.to && bookedDate > criteria.to) return false;
+      }
       return criteria.direction === "all" || transaction.direction === criteria.direction;
     })
     .sort((left, right) => compareTransactions(left, right, criteria.sort));

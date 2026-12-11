@@ -3,48 +3,8 @@
 import { Button, formatCurrencyAmount } from "@johnshandux/ledger-design-system";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-export type CashflowMovement = Readonly<{
-  id: string;
-  date: string;
-  label: string;
-  amountMinor: number;
-  direction: "inflow" | "outflow";
-  classification: "actual" | "confirmed" | "estimated";
-}>;
-
-export type CashflowHistoricalPoint = Readonly<{
-  date: string;
-  closingBalanceMinor: number;
-  movements?: readonly CashflowMovement[];
-}>;
-
-export type CashflowForecastPoint = Readonly<{
-  date: string;
-  openingBalanceMinor: number;
-  closingBalanceMinor: number;
-  lowerIllustrativeMinor: number;
-  upperIllustrativeMinor: number;
-  movements: readonly CashflowMovement[];
-}>;
-
-export type CashflowChartData = Readonly<{
-  valuationDate: string;
-  currency: "GBP";
-  timezone: "Europe/London";
-  eligibleAccountCount: number;
-  forecastSummary: Readonly<{
-    confirmedInflowsMinor: number;
-    confirmedOutflowsMinor: number;
-    estimatedInflowsMinor: number;
-    estimatedOutflowsMinor: number;
-    totalInflowsMinor: number;
-    totalOutflowsMinor: number;
-    netMovementMinor: number;
-    movements: readonly CashflowMovement[];
-  }>;
-  historical: readonly CashflowHistoricalPoint[];
-  forecast: readonly CashflowForecastPoint[];
-}>;
+import type { CashflowChartData, CashflowMovement } from "../../src/finance/cashflow";
+export type { CashflowChartData, CashflowMovement } from "../../src/finance/cashflow";
 
 export type CashflowSelectionRequest = Readonly<{ date: string; requestId: number }>;
 

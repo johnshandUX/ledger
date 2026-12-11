@@ -7,7 +7,7 @@ import {
 import { initialReportConfiguration } from "../reporting/configuration";
 import { generateOneOffReport } from "../reporting/operations";
 import { bankEphemeralReducer, createBankEphemeralState } from "../state/ephemeral-state";
-import { createCashflowChartData } from "../../app/cashflow/CashflowExperience";
+import { createCashflowChartData } from "./cashflow";
 
 describe("Bank bounded snapshot compatibility", () => {
   it("produces a reporting snapshot from the same generated transactions", () => {

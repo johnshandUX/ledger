@@ -26,10 +26,11 @@ describe("reporting state", () => {
 
   it("holds one cloned assisted configuration until the creation workspace consumes it", () => {
     const configuration = { ...initialReportConfiguration, selectedAccountIds: ["account-1"], direction: "outgoing" as const, filters: { ...initialReportConfiguration.filters, minimumAmount: "5000.01" } };
-    const prepared = reportingReducer(createReportingState(), { type: "assisted-configuration-prepared", configuration });
-    expect(prepared.assistedConfiguration).toEqual(configuration);
-    expect(prepared.assistedConfiguration).not.toBe(configuration);
-    expect(reportingReducer(prepared, { type: "assisted-configuration-consumed" }).assistedConfiguration).toBeUndefined();
+    const prepared = reportingReducer(createReportingState(), { type: "assisted-configuration-prepared", organisationId: "business-caldermere", configuration });
+    expect(prepared.assistedConfiguration).toEqual({ organisationId: "business-caldermere", configuration });
+    expect(reportingReducer(prepared, { type: "assisted-configuration-consumed", organisationId: "business-morgan-property-holdings" })).toBe(prepared);
+    expect(prepared.assistedConfiguration?.configuration).not.toBe(configuration);
+    expect(reportingReducer(prepared, { type: "assisted-configuration-consumed", organisationId: "business-caldermere" }).assistedConfiguration).toBeUndefined();
     expect(createReportingState().assistedConfiguration).toBeUndefined();
   });
 });

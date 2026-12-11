@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -27,6 +28,7 @@ type BankOrganisationContextValue = Readonly<{
   activeMembership: BankOrganisationMembership;
   availableOrganisations: readonly BankOrganisationAccess[];
   switchActiveOrganisation: (organisationId: BusinessId) => void;
+  getActiveOrganisationAccess: () => BankOrganisationAccess;
 }>;
 
 const BankOrganisationContext = createContext<
@@ -46,44 +48,37 @@ export function BankOrganisationProvider({
     () => getBankOrganisationsForUser(BANK_DEMO_USER_ID),
     [],
   );
-  const [activeOrganisationId, setActiveOrganisationId] = useState(
-    initialOrganisationId,
-  );
-  const activeAccess = getBankOrganisationAccess(
-    activeOrganisationId,
-    BANK_DEMO_USER_ID,
-  );
-
-  if (!activeAccess) {
-    throw new Error("The active Ledger Bank organisation is unavailable.");
-  }
+  const [activeAccess, setActiveAccess] = useState(() => {
+    const access = getBankOrganisationAccess(initialOrganisationId, BANK_DEMO_USER_ID);
+    if (!access) throw new Error("The active Ledger Bank organisation is unavailable.");
+    return access;
+  });
+  const selectedAccess = useRef(activeAccess);
+  const getActiveOrganisationAccess = useCallback(() => selectedAccess.current, []);
 
   const switchActiveOrganisation = useCallback(
     (organisationId: BusinessId) => {
-      if (
-        organisationId !== activeOrganisationId &&
-        availableOrganisations.some(
-          ({ business }) => business.id === organisationId,
-        )
-      ) {
-        setActiveOrganisationId(organisationId);
-      }
+      const access = availableOrganisations.find(({ business }) => business.id === organisationId);
+      if (!access || access === selectedAccess.current) return;
+      selectedAccess.current = access;
+      setActiveAccess(access);
     },
-    [activeOrganisationId, availableOrganisations],
+    [availableOrganisations],
   );
 
   const value = useMemo<BankOrganisationContextValue>(
     () => ({
-      activeOrganisationId,
+      activeOrganisationId: activeAccess.business.id,
       activeOrganisation: activeAccess.business,
       activeMembership: activeAccess.membership,
       availableOrganisations,
       switchActiveOrganisation,
+      getActiveOrganisationAccess,
     }),
     [
       activeAccess,
-      activeOrganisationId,
       availableOrganisations,
+      getActiveOrganisationAccess,
       switchActiveOrganisation,
     ],
   );

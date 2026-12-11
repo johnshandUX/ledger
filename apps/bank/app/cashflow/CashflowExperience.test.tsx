@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bankFinanceEnvironment } from "../../src/finance/environment";
 import type { BankEphemeralAction } from "../../src/state/ephemeral-state";
 import { BankStateProvider, useBankDispatch } from "../BankStateProvider";
-import { CashflowExperience, createCashflowChartData, createCashflowViewModel } from "./CashflowExperience";
+import { createCashflowChartData } from "../../src/finance/cashflow";
+import { CashflowExperience, createCashflowViewModel } from "./CashflowExperience";
 
 let container: HTMLDivElement;
 let root: Root;

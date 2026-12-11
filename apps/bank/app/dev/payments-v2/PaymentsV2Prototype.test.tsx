@@ -2,7 +2,7 @@
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PaymentsV2Prototype } from "./PaymentsV2Prototype";
 import type { PrototypeAccount, PrototypeRecipient, PrototypeRecipientGroup } from "./prototype-model";
 
@@ -333,7 +333,7 @@ describe("Payments V2 Single payment scheduling", () => {
     await click(button("Cancel"));
     expect(container.textContent).toContain("20 October 2026");
     expect(container.textContent).not.toContain("3 November 2026");
-    expect(document.activeElement?.id).toBe("payments-v2-schedule-trigger");
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe("payments-v2-schedule-trigger"));
   });
 
   it("returns a scheduled payment to immediate processing", async () => {

@@ -18,6 +18,15 @@ function StatusDate({ payment }: { payment: BankPayment }) {
   return <div className="payment-date"><span>{formatPaymentDate(date.value)}</span><small>{date.label}</small></div>;
 }
 
+function compareStatusDate(left: BankPayment, right: BankPayment) {
+  const leftDate = getPaymentStatusDate(left).value;
+  const rightDate = getPaymentStatusDate(right).value;
+  if (left.sessionOrder === undefined && right.sessionOrder === undefined) {
+    return leftDate.localeCompare(rightDate, "en-GB", { numeric: true, sensitivity: "base" });
+  }
+  return Date.parse(leftDate) - Date.parse(rightDate) || (left.sessionOrder ?? -1) - (right.sessionOrder ?? -1);
+}
+
 export const paymentColumns: readonly DataTableColumn<BankPayment>[] = [
   {
     id: "payment", label: "Payment reference", header: "Payment",
@@ -27,7 +36,7 @@ export const paymentColumns: readonly DataTableColumn<BankPayment>[] = [
   { id: "account", label: "Source account", header: "Source account", cell: ({ row }) => <div className="payment-copy"><span>{row.sourceAccount.name}</span><small>{row.sourceAccount.currency}</small></div>, sort: { value: row => row.sourceAccount.name } },
   { id: "amount", label: "Amount", header: "Amount", align: "right", headerAlign: "right", numeric: true, nowrap: true, cell: ({ row }) => <span className="financial-value">{formatMinorCurrencyAmount(row.amountMinor, row.currency)}</span>, sort: { value: row => row.amountMinor } },
   { id: "status", label: "Status", header: "Status", nowrap: true, cell: ({ row }) => <PaymentStatus payment={row} />, sort: { value: row => formatPaymentStatus(row.status) } },
-  { id: "statusDate", label: "Status date", header: "Status date", nowrap: true, cell: ({ row }) => <StatusDate payment={row} />, sort: { value: row => getPaymentStatusDate(row).value, initialDirection: "descending" } },
+  { id: "statusDate", label: "Status date", header: "Status date", nowrap: true, cell: ({ row }) => <StatusDate payment={row} />, sort: { value: row => getPaymentStatusDate(row).value, compare: compareStatusDate, initialDirection: "descending" } },
   { id: "actions", label: "Payment actions", header: <span className="visually-hidden">Payment actions</span>, align: "right", headerAlign: "right", nowrap: true, cell: ({ row }) => <Link className="payment-row-action" href={`/payments/${row.id}`} aria-label={`View details for payment ${row.reference}`}><span aria-hidden="true">›</span></Link> },
 ];
 

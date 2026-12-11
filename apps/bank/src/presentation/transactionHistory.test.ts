@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BankTransaction } from "../finance/transactions";
+import { projectAccountTransactions } from "../finance/transactions";
 import { collectTransactions, DEFAULT_TRANSACTION_CRITERIA, getDateRangeError, parseTransactionCriteria } from "./transactionHistory";
 
 const transactions: BankTransaction[] = [
@@ -28,6 +29,29 @@ describe("transaction history collection", () => {
     expect(collectTransactions(transactions, { ...DEFAULT_TRANSACTION_CRITERIA, sort: "oldest" }).map(row => row.id)).toEqual(["c", "a", "b"]);
     expect(collectTransactions(transactions, { ...DEFAULT_TRANSACTION_CRITERIA, sort: "amount-high" }).map(row => row.id)).toEqual(["b", "a", "c"]);
     expect(collectTransactions(transactions, { ...DEFAULT_TRANSACTION_CRITERIA, sort: "amount-low" }).map(row => row.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("preserves session creation order at equal timestamps and searches linked effective references", () => {
+    const bookedAt = "2030-07-01T22:59:59.999Z";
+    const first = { ...transactions[0], id: "z-first", bookedAt, valueDate: "2030-07-01", paymentId: "first" };
+    const second = { ...first, id: "a-second", paymentId: "second" };
+    const baselineRow = { ...first, id: "baseline", paymentId: undefined };
+    const projected = projectAccountTransactions(
+      "account",
+      [baselineRow, first, second, { ...second, id: "different-account", accountId: "other" }],
+      [],
+      [{ id: "first", reference: "SESSION-A" }, { id: "second", reference: "SESSION-B" }],
+      [first.id, second.id],
+    );
+    expect(collectTransactions(projected, DEFAULT_TRANSACTION_CRITERIA).map(({ id }) => id)).toEqual(["a-second", "z-first", "baseline"]);
+    expect(collectTransactions(projected, { ...DEFAULT_TRANSACTION_CRITERIA, sort: "oldest" }).map(({ id }) => id)).toEqual(["baseline", "z-first", "a-second"]);
+    expect(collectTransactions(projected, { ...DEFAULT_TRANSACTION_CRITERIA, sort: "amount-high" }).map(({ id }) => id)).toEqual(["a-second", "z-first", "baseline"]);
+    expect(collectTransactions(projected, { ...DEFAULT_TRANSACTION_CRITERIA, query: "session-b", direction: "debit" }).map(({ id, paymentId }) => [id, paymentId])).toEqual([["a-second", "second"]]);
+  });
+
+  it("filters a UTC evening booking by the London next-day label", () => {
+    const late = { ...transactions[0], bookedAt: "2030-06-30T23:30:00.000Z", valueDate: "2030-07-01", sessionOrder: 0 };
+    expect(collectTransactions([late], { ...DEFAULT_TRANSACTION_CRITERIA, from: "2030-07-01", to: "2030-07-01" })).toEqual([late]);
   });
 
   it("validates ranges without applying invalid URL dates", () => {

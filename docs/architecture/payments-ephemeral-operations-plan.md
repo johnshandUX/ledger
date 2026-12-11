@@ -1,5 +1,7 @@
 # Payments ephemeral operations plan
 
+The [approved immediate GBP execution increment](payments-immediate-execution.md) is a separate command. The instruction submission behavior and initial statuses proposed here remain in place.
+
 - **Status:** Proposed for product and architecture approval
 - **Architecture:** [EDS-001: Ephemeral Demo State](EDS-001-ephemeral-demo-state.md)
 - **Implementation model:** [Feature-driven domain operations](EDS-001-ephemeral-demo-state.md#feature-driven-domain-operations)

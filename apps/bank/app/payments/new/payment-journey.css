@@ -1,0 +1,55 @@
+.payments-v2-instruction {
+  display: grid;
+  gap: var(--ledger-space-4);
+  margin: 0;
+}
+
+.payments-v2-instruction > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--ledger-space-2) var(--ledger-space-4);
+}
+
+.payments-v2-instruction > div + div {
+  padding-block-start: var(--ledger-space-4);
+  border-block-start: var(--ledger-border-width-thin) solid var(--ledger-color-border-subtle);
+}
+
+.payments-v2-instruction dt,
+.payments-v2-instruction dd > span {
+  color: var(--ledger-color-text-secondary);
+}
+
+.payments-v2-destination-id {
+  white-space: nowrap;
+}
+
+.payments-v2-instruction dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--ledger-font-weight-semibold);
+}
+
+.payments-v2-instruction dd > span {
+  display: block;
+  margin-block-start: var(--ledger-space-1);
+  font-size: var(--ledger-font-size-body-small);
+  font-weight: var(--ledger-font-weight-regular);
+}
+
+.payments-v2-journey-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--ledger-space-3);
+}
+
+@media (max-width: 480px) {
+  .payments-v2-instruction > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .payments-v2-journey-actions .ledger-button {
+    flex: 1 1 100%;
+  }
+}

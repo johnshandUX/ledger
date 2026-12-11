@@ -5,12 +5,14 @@ import { useMemo } from "react";
 import { Button } from "@johnshandux/ledger-design-system";
 
 import { getLatestBalanceForAccount } from "../../../src/finance/accounts";
-import type { BankTransaction } from "../../../src/finance/transactions";
+import { BANK_BUSINESS_ID } from "../../../src/finance/environment";
+import { projectAccountTransactions, type BankTransaction } from "../../../src/finance/transactions";
 import { getPaymentSourceEligibility } from "../../../src/finance/payment-sources";
 import { formatAccountType, formatUpdatedAt } from "../../../src/presentation/accountDetail";
 import { formatMinorCurrencyAmount } from "../../../src/presentation/money";
-import { useEffectiveAccountById, useEffectiveBalances } from "../../useBankEffectiveState";
+import { useEffectiveAccountById, useEffectiveBalances, useEffectivePayments, useEffectiveTransactions } from "../../useBankEffectiveState";
 import { useBankState } from "../../BankStateProvider";
+import { useBankOrganisation } from "../../BankOrganisationProvider";
 import { TransactionHistory } from "./TransactionHistory";
 
 type AccountDetailsExperienceProps = Readonly<{
@@ -25,22 +27,16 @@ export function AccountDetailsExperience({
   initialSearchParams = {},
 }: AccountDetailsExperienceProps) {
   const account = useEffectiveAccountById(accountId);
-  const { baseline } = useBankState();
+  const { activeOrganisationId } = useBankOrganisation();
+  const { baseline, overlay } = useBankState();
+  const payments = useEffectivePayments();
+  const effectiveTransactions = useEffectiveTransactions();
+  const sessionTransactionIds = overlay.transactions.createdOrder;
   const balances = useEffectiveBalances();
   const balance = getLatestBalanceForAccount(balances, accountId);
-  const projectedTransactions = useMemo(() => {
-    if (transactions) return transactions;
-    const counterpartyNames = new Map(baseline.counterparties.map(({ id, name }) => [id, name]));
-    const paymentReferences = new Map(baseline.payments.map(({ id, reference }) => [id, reference]));
-    return baseline.transactions
-      .filter(transaction => transaction.accountId === accountId)
-      .map(transaction => ({
-        ...transaction,
-        counterpartyName: transaction.counterpartyId ? counterpartyNames.get(transaction.counterpartyId) : undefined,
-        reference: transaction.paymentId ? paymentReferences.get(transaction.paymentId) : undefined,
-      }))
-      .sort((left, right) => right.bookedAt.localeCompare(left.bookedAt));
-  }, [accountId, baseline, transactions]);
+  const projectedTransactions = useMemo(() => transactions ?? projectAccountTransactions(
+    accountId, effectiveTransactions, baseline.counterparties, payments, sessionTransactionIds,
+  ), [accountId, baseline.counterparties, effectiveTransactions, payments, sessionTransactionIds, transactions]);
 
   if (!account || !balance) {
     return (
@@ -55,6 +51,9 @@ export function AccountDetailsExperience({
   }
 
   const eligibility = getPaymentSourceEligibility(account);
+  const paymentUnavailable = activeOrganisationId !== BANK_BUSINESS_ID
+    ? "Immediate payments are only available for Caldermere."
+    : eligibility.eligible ? undefined : eligibility.reason;
   const paymentExplanationId = `payment-eligibility-${account.id}`;
 
   return (
@@ -75,7 +74,7 @@ export function AccountDetailsExperience({
       </dl>
 
       <div className="account-payment-action">
-        {eligibility.eligible ? (
+        {!paymentUnavailable ? (
           <Link
             className="ledger-button ledger-button--primary account-payment-link"
             href={`/payments/new?sourceAccountId=${encodeURIComponent(account.id)}`}
@@ -87,7 +86,7 @@ export function AccountDetailsExperience({
             <Button type="button" className="account-payment-button" disabled aria-describedby={paymentExplanationId}>
               Make a payment
             </Button>
-            <p id={paymentExplanationId}>{eligibility.reason}</p>
+            <p id={paymentExplanationId}>{paymentUnavailable}</p>
           </>
         )}
       </div>
@@ -101,7 +100,7 @@ export function AccountDetailsExperience({
 
       <section className="transactions" aria-labelledby="transactions-heading">
         <div className="section-heading"><h2 id="transactions-heading">Transaction history</h2></div>
-        <TransactionHistory key={account.id} transactions={[...projectedTransactions]} initialSearchParams={initialSearchParams} />
+        <TransactionHistory key={account.id} transactions={projectedTransactions} initialSearchParams={initialSearchParams} />
       </section>
     </>
   );

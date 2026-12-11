@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Button, Input, Select } from "@johnshandux/ledger-design-system";
 import { DataTable, type DataTableColumn, type DataTableState } from "@johnshandux/ledger-design-system/data-table";
 import { Icon } from "@johnshandux/ledger-design-system/icons";
@@ -12,10 +13,17 @@ import { formatMinorCurrencyAmount } from "../../../src/presentation/money";
 import { collectTransactions, DEFAULT_TRANSACTION_CRITERIA, getDateRangeError, parsePositiveInteger, parseTransactionCriteria, TRANSACTION_PAGE_SIZE, type TransactionCollectionCriteria, type TransactionDirectionFilter, type TransactionSort } from "../../../src/presentation/transactionHistory";
 
 type InitialSearchParams = Record<string, string | string[] | undefined>;
-type TransactionHistoryProps = { transactions: BankTransaction[]; initialSearchParams?: InitialSearchParams };
+type TransactionHistoryProps = { transactions: readonly BankTransaction[]; initialSearchParams?: InitialSearchParams };
 
 function TransactionContext({ transaction }: { transaction: BankTransaction }) {
-  return <><span className="transaction-description">{transaction.counterpartyName ?? transaction.description}</span>{transaction.counterpartyName && <span className="transaction-secondary">{transaction.description}</span>}{transaction.reference && <span className="transaction-reference">Reference: {transaction.reference}</span>}</>;
+  const { counterpartyName, description, reference, paymentId, sessionOrder } = transaction;
+  return <>
+    <span className="transaction-description">{counterpartyName ?? description}</span>
+    {counterpartyName && counterpartyName !== description && <span className="transaction-secondary">{description}</span>}
+    {reference && <span className="transaction-reference">Reference: {paymentId && sessionOrder !== undefined
+      ? <Link className="ledger-link" href={`/payments/${paymentId}`}>{reference}</Link>
+      : reference}</span>}
+  </>;
 }
 
 export const transactionColumns: readonly DataTableColumn<BankTransaction>[] = [
@@ -108,12 +116,14 @@ export function TransactionHistory({ transactions, initialSearchParams = {} }: T
     setCriteria(nextCriteria); resetPosition(nextCriteria, history);
   }, [resetPosition]);
 
+  const getViewportResultCount = useEffectEvent(() => collectTransactions(transactions, criteriaRef.current).length);
+
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1100px)");
     const syncViewport = () => {
       const mobile = media.matches; setIsMobile(mobile); isMobileRef.current = mobile;
       const firstSync = firstViewportSyncRef.current;
-      if (mobile) { const requestedCount = firstSync && initialHasCount ? mobileCountRef.current : pageRef.current * TRANSACTION_PAGE_SIZE; const resultCount = collectTransactions(transactions, criteriaRef.current).length; const nextCount = Math.max(TRANSACTION_PAGE_SIZE, Math.min(requestedCount, resultCount)); setMobileCount(nextCount); mobileCountRef.current = nextCount; writeUrl(criteriaRef.current, { history: "replace", count: nextCount }); }
+      if (mobile) { const requestedCount = firstSync && initialHasCount ? mobileCountRef.current : pageRef.current * TRANSACTION_PAGE_SIZE; const nextCount = Math.max(TRANSACTION_PAGE_SIZE, Math.min(requestedCount, getViewportResultCount())); setMobileCount(nextCount); mobileCountRef.current = nextCount; writeUrl(criteriaRef.current, { history: "replace", count: nextCount }); }
       else { const nextPage = firstSync && initialHasPage ? pageRef.current : Math.max(1, Math.ceil(mobileCountRef.current / TRANSACTION_PAGE_SIZE)); setPage(nextPage); pageRef.current = nextPage; writeUrl(criteriaRef.current, { history: "replace", page: nextPage }); }
       firstViewportSyncRef.current = false;
     };

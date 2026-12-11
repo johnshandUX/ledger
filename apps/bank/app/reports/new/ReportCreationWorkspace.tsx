@@ -8,15 +8,15 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@johnshandux/le
 import { DataTable, type DataTableColumn, type DataTableState } from "@johnshandux/ledger-design-system/data-table";
 import type { Account } from "@johnshandux/ledger-synthetic-finance";
 import { getBankOrganisationAccess } from "../../../src/finance/organisations";
-import { isReportingAccountEligible, queryTransactionsForReport } from "../../../src/reporting/query";
+import { isReportingAccountEligible, queryTransactionsForReport, reportQueryFromConfiguration } from "../../../src/reporting/query";
 import { downloadReportOutput } from "../../../src/reporting/csv";
 import { createMonthlySchedule, generateOneOffReport } from "../../../src/reporting/operations";
 import type { GeneratedReportOutput } from "../../../src/reporting/types";
-import { useBankState, useCaptureActionTimestamp, useDemoTemporalContext } from "../../BankStateProvider";
+import { useCaptureActionTimestamp, useDemoTemporalContext } from "../../BankStateProvider";
 import { useBankOrganisation } from "../../BankOrganisationProvider";
 import { useReportingDispatch, useReportingIdSource, useReportingState } from "../../ReportingStateProvider";
-import { useEffectiveAccounts } from "../../useBankEffectiveState";
-import { amountInputToMinor, initialReportConfiguration, resolveReportPeriod, scheduleSummary, type ReportConfiguration, validateReportConfiguration } from "./report-configuration";
+import { useReportingQueryData } from "../useReportingQueryData";
+import { initialReportConfiguration, resolveReportPeriod, scheduleSummary, type ReportConfiguration, validateReportConfiguration } from "./report-configuration";
 
 const periodLabels = { "last-month": "Last month", "last-three-complete-months": "Last three complete months", custom: "Custom date range", "previous-calendar-month": "Previous calendar month" } as const;
 const directionLabels = { all: "All transactions", incoming: "Incoming", outgoing: "Outgoing" } as const;
@@ -81,40 +81,45 @@ function AccountSelection({ accounts, selectedIds, onConfirm }: { accounts: read
 }
 
 export function ReportCreationWorkspace({ today }: { accounts?: readonly Account[]; today?: string }) {
+  const { activeOrganisationId } = useBankOrganisation();
+  return <OrganisationReportCreation key={activeOrganisationId} today={today} />;
+}
+
+function OrganisationReportCreation({ today }: { today?: string }) {
   const router = useRouter();
-  const { baseline } = useBankState();
+  const reportingDataset = useReportingQueryData();
   const temporalContext = useDemoTemporalContext();
   const captureActionTimestamp = useCaptureActionTimestamp();
-  const effectiveAccountRecords = useEffectiveAccounts();
-  const { activeOrganisationId, activeMembership } = useBankOrganisation();
+  const { activeOrganisationId, activeMembership, getActiveOrganisationAccess } = useBankOrganisation();
   const dataOrganisationId = getBankOrganisationAccess(activeOrganisationId, activeMembership.userId)!.financialDataSourceBusinessId;
   const reportingDispatch = useReportingDispatch();
   const reportingState = useReportingState();
   const nextId = useReportingIdSource();
-  const [configuration, setConfiguration] = useState<ReportConfiguration>(() => reportingState.assistedConfiguration ?? initialReportConfiguration);
-  const [showFilters, setShowFilters] = useState(() => Boolean(reportingState.assistedConfiguration?.filters.minimumAmount || reportingState.assistedConfiguration?.filters.maximumAmount || reportingState.assistedConfiguration?.filters.currency));
+  const assisted = reportingState.assistedConfiguration?.organisationId === activeOrganisationId
+    ? reportingState.assistedConfiguration.configuration : undefined;
+  const [configuration, setConfiguration] = useState<ReportConfiguration>(() => assisted ?? initialReportConfiguration);
+  const [showFilters, setShowFilters] = useState(() => Boolean(assisted?.filters.minimumAmount || assisted?.filters.maximumAmount || assisted?.filters.currency));
   const [submittingSchedule, setSubmittingSchedule] = useState(false);
   const submittingScheduleRef = useRef(false);
   const [success, setSuccess] = useState<{ kind: "report"; name: string; output: GeneratedReportOutput }>();
   const successRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (reportingState.assistedConfiguration) reportingDispatch({ type: "assisted-configuration-consumed" }); }, [reportingDispatch, reportingState.assistedConfiguration]);
+  useEffect(() => {
+    if (assisted) reportingDispatch({ type: "assisted-configuration-consumed", organisationId: activeOrganisationId });
+  }, [activeOrganisationId, assisted, reportingDispatch]);
   const effectiveToday = today ?? temporalContext.businessDate;
   const errors = useMemo(() => validateReportConfiguration(configuration, effectiveToday), [configuration, effectiveToday]);
   const update = (changes: Partial<ReportConfiguration>) => { setSuccess(undefined); setConfiguration(current => ({ ...current, ...changes })); };
   const recurring = configuration.mode === "recurring";
   const ready = Object.keys(errors).length === 0;
-  const displayAccounts = effectiveAccountRecords;
-  const reportingDataset = useMemo(() => ({ ...baseline, accounts: effectiveAccountRecords }), [baseline, effectiveAccountRecords]);
+  const displayAccounts = reportingDataset.accounts;
   const selectedCurrencies = [...new Set(displayAccounts.filter(account => configuration.selectedAccountIds.includes(account.id)).map(account => account.currency))];
   const resolvedPeriod = useMemo(() => ready ? resolveReportPeriod(configuration.period, effectiveToday) : undefined, [configuration.period, effectiveToday, ready]);
-  const preview = useMemo(() => resolvedPeriod ? queryTransactionsForReport(reportingDataset, { organisationId: dataOrganisationId,
-    selectedAccountIds: configuration.selectedAccountIds, period: resolvedPeriod, direction: configuration.direction,
-    minimumAmountMinor: amountInputToMinor(configuration.filters.minimumAmount), maximumAmountMinor: amountInputToMinor(configuration.filters.maximumAmount),
-    currency: configuration.filters.currency || undefined }) : undefined,
-  [configuration.direction, configuration.filters, configuration.selectedAccountIds, dataOrganisationId, reportingDataset, resolvedPeriod]);
+  const preview = useMemo(() => resolvedPeriod
+    ? queryTransactionsForReport(reportingDataset, reportQueryFromConfiguration(configuration, dataOrganisationId, resolvedPeriod))
+    : undefined, [configuration, dataOrganisationId, reportingDataset, resolvedPeriod]);
   useEffect(() => { if (success) successRef.current?.focus(); }, [success]);
   const submit = () => {
-    if (!ready || success || submittingScheduleRef.current) return;
+    if (!ready || success || submittingScheduleRef.current || getActiveOrganisationAccess().business.id !== activeOrganisationId) return;
     const actionTimestamp = captureActionTimestamp();
     const dependencies = { now: new Date(actionTimestamp.instant), referenceDate: effectiveToday, nextId };
     if (recurring) {
@@ -168,7 +173,7 @@ export function ReportCreationWorkspace({ today }: { accounts?: readonly Account
           <Button type="button" disabled={!ready || Boolean(success) || submittingSchedule} onClick={submit}>{recurring ? "Create schedule" : "Generate report"}</Button>
         </section>
       </div>
-      <aside className="report-summary" aria-labelledby="report-summary-title"><h2 id="report-summary-title">Report summary</h2><dl><div><dt>Report type</dt><dd>Transaction activity</dd></div><div><dt>Accounts</dt><dd>{configuration.selectedAccountIds.length} selected</dd></div><div><dt>Reporting period</dt><dd>{resolvedPeriod ? `${formatDate(resolvedPeriod.from)}–${formatDate(resolvedPeriod.to)}` : periodLabels[configuration.period.kind]}</dd></div><div><dt>Direction</dt><dd>{directionLabels[configuration.direction]}</dd></div><div><dt>Output</dt><dd>CSV</dd></div><div><dt>Reporting mode</dt><dd>{recurring ? "Recurring" : "One-off"}</dd></div></dl><Alert variant={ready ? "informational" : "warning"} role="status"><AlertDescription>{!ready ? configuration.selectedAccountIds.length === 0 ? "Select at least one account to continue." : "Complete the required configuration to continue." : preview?.rows.length === 0 ? "No transactions match the selected accounts and filters. An empty CSV with headers can still be generated." : `${preview?.rows.length ?? 0} matching ${(preview?.rows.length ?? 0) === 1 ? "transaction" : "transactions"}.`}</AlertDescription></Alert>{preview && <div className="report-preview-placeholder"><strong>Preview</strong><p>{preview.rows.length} {(preview.rows.length) === 1 ? "transaction" : "transactions"} across {configuration.selectedAccountIds.length} selected {configuration.selectedAccountIds.length === 1 ? "account" : "accounts"}.</p><p>Currencies represented: {preview.representedCurrencies.length ? preview.representedCurrencies.join(", ") : "None"}.</p>{preview.rows.length > 0 && <ol className="report-preview-sample">{preview.rows.slice(0, 3).map(row => <li key={row.transactionId}><span>{formatDate(row.transactionDate)}</span><strong>{row.description}</strong><span>{row.currency} {formatMinor(row.amountMinor)}</span></li>)}</ol>}</div>}</aside>
+      <aside className="report-summary" aria-labelledby="report-summary-title"><h2 id="report-summary-title">Report summary</h2><dl><div><dt>Report type</dt><dd>Transaction activity</dd></div><div><dt>Accounts</dt><dd>{configuration.selectedAccountIds.length} selected</dd></div><div><dt>Reporting period</dt><dd>{resolvedPeriod ? `${formatDate(resolvedPeriod.from)}–${formatDate(resolvedPeriod.to)}` : periodLabels[configuration.period.kind]}</dd></div><div><dt>Direction</dt><dd>{directionLabels[configuration.direction]}</dd></div><div><dt>Output</dt><dd>CSV</dd></div><div><dt>Reporting mode</dt><dd>{recurring ? "Recurring" : "One-off"}</dd></div></dl><Alert variant={ready ? "informational" : "warning"} role="status"><AlertDescription>{!ready ? configuration.selectedAccountIds.length === 0 ? "Select at least one account to continue." : "Complete the required configuration to continue." : preview?.rows.length === 0 ? "No transactions match the selected accounts and filters. An empty CSV with headers can still be generated." : `${preview?.rows.length ?? 0} matching ${(preview?.rows.length ?? 0) === 1 ? "transaction" : "transactions"}.`}</AlertDescription></Alert>{preview && <div className="report-preview-placeholder"><strong>Preview</strong><p>{preview.rows.length} {(preview.rows.length) === 1 ? "transaction" : "transactions"} across {configuration.selectedAccountIds.length} selected {configuration.selectedAccountIds.length === 1 ? "account" : "accounts"}.</p><p>Currencies represented: {preview.representedCurrencies.length ? preview.representedCurrencies.join(", ") : "None"}.</p>{preview.rows.length > 0 && <ol className="report-preview-sample">{preview.rows.slice(0, 3).map(row => <li key={row.transactionId}><span>{formatDate(row.transactionDate)}</span><strong>{row.description}</strong><span>{row.currency} {formatMinor(row.amountMinor)}</span>{row.paymentReference && <small>Reference: {row.paymentReference}</small>}</li>)}</ol>}</div>}</aside>
     </div>
   </div>;
 }

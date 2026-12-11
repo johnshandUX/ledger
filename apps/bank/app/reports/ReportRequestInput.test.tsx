@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 let container: HTMLDivElement;
 let root: Root;
 
-function HandoffProbe() { const state = useReportingState(); return <output data-testid="handoff">{JSON.stringify(state.assistedConfiguration)}</output>; }
+function HandoffProbe() { const state = useReportingState(); return <output data-testid="handoff">{JSON.stringify(state.assistedConfiguration?.configuration)}</output>; }
 beforeEach(async () => {
   push.mockClear();
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

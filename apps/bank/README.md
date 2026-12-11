@@ -22,6 +22,19 @@ Interactive simulations follow [EDS-001: Ephemeral Demo State](../../docs/archit
 
 Financial mutations are introduced as [feature-driven domain operations](../../docs/architecture/EDS-001-ephemeral-demo-state.md#feature-driven-domain-operations): named, typed and atomic customer tasks implemented alongside the product feature that needs them, rather than through a speculative general-purpose mutation framework.
 
+## Immediate payment demonstration
+
+Start in Caldermere as Amelia Hart with `LEDGER_DEMO_REFERENCE_INSTANT` unset for the dynamic demo.
+
+1. Open an eligible GBP current account and note its available and ledger balances. In Cashflow, note current cash, the forecast and the booking day's actual outflows.
+2. Choose **Make a payment**, select a saved external GBP beneficiary, and enter £75,000 if the source has enough available funds. Otherwise choose an amount its available balance supports. Enter a distinctive reference and review the instruction.
+3. Choose **Confirm payment**. Open the completed payment details from the receipt, follow the source account link, and find the booked debit by its reference.
+4. Return to Cashflow. The booking day's actual outflow increases by the payment amount. Current cash and forecast opening and closing cash decrease by the same amount, while forecast commitments and estimates stay in place.
+5. In Reports, create a transaction activity report for the source account and London booking day. Use **Outgoing** and, if useful, GBP and the exact amount as filters. Compare the preview with the downloaded CSV and revisit the output in **My reports**.
+6. Navigate between those routes to verify the session remains intact. Refresh to clear the payment, its financial effects and the generated report. An independent browser instance starts from its own dynamic baseline.
+
+See the [payment loop architecture and release gate](../../docs/architecture/payments-immediate-execution.md) for the supported scope and reproducible regression scenario.
+
 ## Local development
 
 From the repository root:

@@ -1,22 +1,11 @@
 "use client";
 
-import {
-  createCashflowForecast,
-  addIsoDays,
-  getEligibleCashPositionMinor,
-  createCashPositionHistory,
-  getEligibleCashAccounts,
-  summariseCashflowForecast,
-  type CashflowForecast,
-  type CashflowMovement as DomainCashflowMovement,
-  type FinanceDataset,
-} from "@johnshandux/ledger-synthetic-finance";
+import type { FinanceDataset } from "@johnshandux/ledger-synthetic-finance";
 import { formatCurrencyAmount } from "@johnshandux/ledger-design-system";
 import { useMemo, useState } from "react";
-import { BANK_BUSINESS_ID } from "../../src/finance/environment";
+import { createCashflowChartData } from "../../src/finance/cashflow";
 import { useBankRuntimeData, useBankState } from "../BankStateProvider";
-import type { BankRuntimeData } from "../../src/finance/runtime-data";
-import { useEffectiveAccounts, useEffectiveBalances, useEffectivePayments } from "../useBankEffectiveState";
+import { useEffectiveAccounts, useEffectiveBalances, useEffectivePayments, useEffectiveSessionTransactions } from "../useBankEffectiveState";
 import { CashflowChart, type CashflowChartData, type CashflowSelectionRequest } from "./CashflowChart";
 import { CashflowSupport } from "./CashflowSupport";
 
@@ -39,14 +28,6 @@ function formatDate(date: string) {
     year: "numeric",
     timeZone: "Europe/London",
   }).format(new Date(`${date}T12:00:00Z`));
-}
-
-function addMinorUnits(left: number, right: number) {
-  const total = left + right;
-  if (!Number.isSafeInteger(total)) {
-    throw new RangeError("Derived minor-unit total exceeds the safe integer range.");
-  }
-  return total;
 }
 
 export type CashflowViewModel = Readonly<{
@@ -94,6 +75,7 @@ export function CashflowExperience() {
   const accounts = useEffectiveAccounts();
   const balances = useEffectiveBalances();
   const payments = useEffectivePayments();
+  const sessionTransactions = useEffectiveSessionTransactions();
   const [selectionRequest, setSelectionRequest] = useState<CashflowSelectionRequest>();
 
   const data = useMemo(() => createCashflowChartData({
@@ -101,7 +83,7 @@ export function CashflowExperience() {
     accounts,
     balances,
     payments,
-  } as unknown as FinanceDataset, baseline as unknown as FinanceDataset, runtimeData), [accounts, balances, baseline, payments, runtimeData]);
+  } as unknown as FinanceDataset, baseline as unknown as FinanceDataset, runtimeData, sessionTransactions), [accounts, balances, baseline, payments, runtimeData, sessionTransactions]);
   const viewModel = useMemo(() => createCashflowViewModel(data), [data]);
   const changeDirection = viewModel.projectedChangeMinor >= 0 ? "increase" : "decrease";
 
@@ -169,156 +151,4 @@ export function CashflowExperience() {
       }))}
     />
   </div>;
-}
-
-export function createCashflowChartData(dataset: FinanceDataset, baselineDataset: FinanceDataset = dataset, runtimeData?: BankRuntimeData): CashflowChartData {
-  if (runtimeData) return createSnapshotChartData(dataset, runtimeData);
-  const baselineHistory = createCashPositionHistory(baselineDataset, BANK_BUSINESS_ID);
-  const effectiveValuationDay = createCashPositionHistory(dataset, BANK_BUSINESS_ID).at(-1)!;
-  const history = baselineHistory.map((day, index) => index === baselineHistory.length - 1 ? effectiveValuationDay : day);
-  const forecast = createCashflowForecast(dataset, BANK_BUSINESS_ID, history);
-  const forecastSummary = summariseCashflowForecast(forecast);
-  const mapMovement = (movement: (typeof forecastSummary.movements)[number]) => ({
-    id: movement.id,
-    date: movement.date,
-    label: movement.label,
-    amountMinor: movement.direction === "outflow" ? -Math.abs(movement.amountMinor) : Math.abs(movement.amountMinor),
-    direction: movement.direction,
-    classification: movement.classification,
-  });
-  return {
-    valuationDate: forecast.valuationDate,
-    currency: forecast.currency,
-    timezone: forecast.timezone,
-    eligibleAccountCount: getEligibleCashAccounts(dataset, BANK_BUSINESS_ID).length,
-    forecastSummary: {
-      confirmedInflowsMinor: forecastSummary.confirmedInflowsMinor,
-      confirmedOutflowsMinor: forecastSummary.confirmedOutflowsMinor,
-      estimatedInflowsMinor: forecastSummary.estimatedInflowsMinor,
-      estimatedOutflowsMinor: forecastSummary.estimatedOutflowsMinor,
-      totalInflowsMinor: forecastSummary.totalInflowsMinor,
-      totalOutflowsMinor: forecastSummary.totalOutflowsMinor,
-      netMovementMinor: forecastSummary.netMovementMinor,
-      movements: forecastSummary.movements.map(mapMovement),
-    },
-    historical: history.map((day) => ({
-      date: day.date,
-      closingBalanceMinor: day.closingBalanceMinor,
-      movements: day.materialMovements.map((movement) => ({
-        id: movement.id,
-        date: movement.date,
-        label: movement.label,
-        amountMinor: movement.amountMinor,
-        direction: movement.direction,
-        classification: "actual" as const,
-      })),
-    })),
-    forecast: forecast.days.map((day) => ({
-      date: day.date,
-      openingBalanceMinor: day.openingCashPositionMinor,
-      closingBalanceMinor: day.closingProjectedCashPositionMinor,
-      lowerIllustrativeMinor: day.lowerIllustrativeProjectionMinor,
-      upperIllustrativeMinor: day.upperIllustrativeProjectionMinor,
-      movements: day.movements.map(mapMovement),
-    })),
-  };
-}
-
-function createSnapshotChartData(dataset: FinanceDataset, runtimeData: BankRuntimeData): CashflowChartData {
-  const valuationDate = runtimeData.cashflowHistory.at(-1)!.date;
-  const end = addIsoDays(valuationDate, 30);
-  const eligible = new Set(getEligibleCashAccounts(dataset, BANK_BUSINESS_ID).map(account => account.id));
-  const current = getEligibleCashPositionMinor(dataset, BANK_BUSINESS_ID);
-  const historical = runtimeData.cashflowHistory.slice(-91).map(day => ({
-    date: day.date,
-    closingBalanceMinor: day.date === valuationDate ? current : day.closingBalanceMinor,
-    movements: [
-      { id: `in-${day.date}`, label: "Booked inflows", amountMinor: day.externalInflowMinor, direction: "inflow" as const },
-      { id: `out-${day.date}`, label: "Booked outflows", amountMinor: -day.externalOutflowMinor, direction: "outflow" as const },
-    ].filter(movement => movement.amountMinor !== 0).map(movement => ({ ...movement, date: day.date, classification: "actual" as const })),
-  }));
-  const commitments = dataset.payments.flatMap(payment =>
-    payment.status === "scheduled" && payment.scheduledFor && eligible.has(payment.sourceAccountId) && payment.currency === "GBP"
-      ? [{ id: payment.id, date: payment.scheduledFor, label: payment.reference, amountMinor: payment.amountMinor, direction: "outflow" as const, classification: "confirmed" as const, source: "scheduled-payment" as const, sourceId: payment.id }]
-      : []);
-  const estimates = runtimeData.cashflowForecast.filter(movement => movement.classification !== "confirmed-commitment").map(movement => ({
-    id: movement.id,
-    date: movement.date,
-    amountMinor: Math.abs(movement.amountMinor),
-    label: movement.amountMinor > 0 ? "Estimated receipts" : "Estimated expenditure",
-    direction: movement.amountMinor > 0 ? "inflow" as const : "outflow" as const,
-    classification: "estimated" as const,
-    source: "synthetic-recurring-assumption" as const,
-    sourceId: movement.id,
-  }));
-  const movements: DomainCashflowMovement[] = [...commitments, ...estimates]
-    .filter(movement => movement.date > valuationDate && movement.date <= end);
-  let closing = current;
-  let uncertainty = 0;
-  const domainDays = Array.from({ length: 30 }, (_, index) => {
-    const date = addIsoDays(valuationDate, index + 1);
-    const daily = movements.filter(movement => movement.date === date);
-    const openingBalanceMinor = closing;
-    const total = (classification: "confirmed" | "estimated", direction: "inflow" | "outflow") => daily
-      .filter(movement => movement.classification === classification && movement.direction === direction)
-      .reduce((sum, movement) => addMinorUnits(sum, movement.amountMinor), 0);
-    const confirmedInflowsMinor = total("confirmed", "inflow");
-    const confirmedOutflowsMinor = total("confirmed", "outflow");
-    const estimatedInflowsMinor = total("estimated", "inflow");
-    const estimatedOutflowsMinor = total("estimated", "outflow");
-    for (const movement of daily) {
-      closing = addMinorUnits(closing, movement.direction === "inflow" ? movement.amountMinor : -movement.amountMinor);
-      if (movement.classification === "estimated") uncertainty = addMinorUnits(uncertainty, Math.round(Math.abs(movement.amountMinor) / 5));
-    }
-    return {
-      date,
-      openingCashPositionMinor: openingBalanceMinor,
-      confirmedInflowsMinor,
-      confirmedOutflowsMinor,
-      estimatedInflowsMinor,
-      estimatedOutflowsMinor,
-      closingProjectedCashPositionMinor: closing,
-      lowerIllustrativeProjectionMinor: addMinorUnits(closing, -uncertainty),
-      upperIllustrativeProjectionMinor: addMinorUnits(closing, uncertainty),
-      movements: daily,
-    };
-  });
-  const domainForecast = {
-    valuationDate,
-    timezone: "Europe/London",
-    currency: "GBP",
-    rangeLabel: "Illustrative range",
-    rangeMethod: "Symmetric cumulative allowance equal to 20% of estimated movement amounts; confirmed movements add no range width.",
-    days: domainDays,
-  } satisfies CashflowForecast;
-  const summary = summariseCashflowForecast(domainForecast);
-  const mapMovement = (movement: DomainCashflowMovement) => ({
-    id: movement.id,
-    date: movement.date,
-    label: movement.label,
-    amountMinor: movement.direction === "outflow" ? -Math.abs(movement.amountMinor) : Math.abs(movement.amountMinor),
-    direction: movement.direction,
-    classification: movement.classification,
-  });
-  const forecast = domainDays.map(day => ({
-    date: day.date,
-    openingBalanceMinor: day.openingCashPositionMinor,
-    closingBalanceMinor: day.closingProjectedCashPositionMinor,
-    lowerIllustrativeMinor: day.lowerIllustrativeProjectionMinor,
-    upperIllustrativeMinor: day.upperIllustrativeProjectionMinor,
-    movements: day.movements.map(mapMovement),
-  }));
-  return {
-    valuationDate, currency: "GBP", timezone: "Europe/London", eligibleAccountCount: eligible.size, historical, forecast,
-    forecastSummary: {
-      confirmedInflowsMinor: summary.confirmedInflowsMinor,
-      confirmedOutflowsMinor: summary.confirmedOutflowsMinor,
-      estimatedInflowsMinor: summary.estimatedInflowsMinor,
-      estimatedOutflowsMinor: summary.estimatedOutflowsMinor,
-      totalInflowsMinor: summary.totalInflowsMinor,
-      totalOutflowsMinor: summary.totalOutflowsMinor,
-      netMovementMinor: summary.netMovementMinor,
-      movements: summary.movements.map(mapMovement),
-    },
-  };
 }

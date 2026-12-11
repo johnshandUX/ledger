@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, AlertDescription, Button, Input, Select, Separator } from "@johnshandux/ledger-design-system";
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogTrigger } from "@johnshandux/ledger-design-system/dialog";
 import { Icon } from "@johnshandux/ledger-design-system/icons";
@@ -33,6 +33,7 @@ export function PaymentsV2Prototype({
   initialSourceAccountId,
   requireSourceAccountSelection = false,
   sourceAccountSelectionError,
+  renderImmediatePayment,
 }: Readonly<{
   accounts: readonly PrototypeAccount[];
   recipients?: readonly PrototypeRecipient[];
@@ -41,6 +42,7 @@ export function PaymentsV2Prototype({
   initialSourceAccountId?: string;
   requireSourceAccountSelection?: boolean;
   sourceAccountSelectionError?: string;
+  renderImmediatePayment?: (account: PrototypeAccount, amountMinor: number, onBack: () => void) => ReactNode;
 }>) {
   const [mode, setMode] = useState<PaymentMode>("single");
   const [view, setView] = useState<PrototypeView>("entry");
@@ -54,6 +56,7 @@ export function PaymentsV2Prototype({
   const [amount, setAmount] = useState("");
   const [amountTouched, setAmountTouched] = useState(false);
   const [showRecipientPlaceholder, setShowRecipientPlaceholder] = useState(false);
+  const [immediatePayment, setImmediatePayment] = useState<{ account: PrototypeAccount; amountMinor: number }>();
   const [schedule, setSchedule] = useState<PrototypeSchedule>();
   const [selectedRecipientIds, setSelectedRecipientIds] = useState<readonly string[]>([]);
   const [temporaryRecipients, setTemporaryRecipients] = useState<readonly PrototypeRecipient[]>([]);
@@ -62,7 +65,7 @@ export function PaymentsV2Prototype({
   const [recipientGroupFilter, setRecipientGroupFilter] = useState("all");
   const temporaryRecipientCounter = useRef(0);
   const subviewHeadingRef = useRef<HTMLHeadingElement>(null);
-  const restoreFocusTarget = useRef<"add-recipient" | "continue-recipients" | undefined>(undefined);
+  const restoreFocusTarget = useRef<"add-recipient" | "continue-recipients" | "continue-to-recipient" | undefined>(undefined);
   const account = accounts.find(({ id }) => id === accountId);
   const allRecipients = useMemo(
     () => [...recipients, ...temporaryRecipients],
@@ -87,13 +90,19 @@ export function PaymentsV2Prototype({
   }
 
   useEffect(() => {
-    if (view !== "entry") {
+    if (immediatePayment) {
+      restoreFocusTarget.current = "continue-to-recipient";
+    } else if (view !== "entry") {
       subviewHeadingRef.current?.focus();
     } else if (restoreFocusTarget.current) {
-      document.getElementById(`payments-v2-${restoreFocusTarget.current}`)?.focus();
+      const target = document.getElementById(`payments-v2-${restoreFocusTarget.current}`);
+      if (target && !target.matches(":disabled")) target.focus();
+      else (document.getElementById("payments-v2-amount")
+        ?? document.getElementById("payments-v2-source-account")
+        ?? document.getElementById("payments-v2-unavailable"))?.focus();
       restoreFocusTarget.current = undefined;
     }
-  }, [view]);
+  }, [view, immediatePayment]);
 
   function returnToRecipientDirectory() {
     restoreFocusTarget.current = "add-recipient";
@@ -117,8 +126,12 @@ export function PaymentsV2Prototype({
     returnToRecipientDirectory();
   }
 
+  if (immediatePayment && renderImmediatePayment) {
+    return renderImmediatePayment(immediatePayment.account, immediatePayment.amountMinor, () => setImmediatePayment(undefined));
+  }
+
   if (accounts.length === 0) {
-    return <div className="page payments-v2-prototype-page"><Alert variant="error"><AlertDescription>No eligible GBP source accounts are available for this prototype.</AlertDescription></Alert></div>;
+    return <div className="page payments-v2-prototype-page" id="payments-v2-unavailable" tabIndex={-1}><Alert variant="error"><AlertDescription>No eligible GBP source accounts are available.</AlertDescription></Alert></div>;
   }
 
   if (view !== "entry") {
@@ -172,7 +185,8 @@ export function PaymentsV2Prototype({
             value={amount}
             receivingAmount={formattedAmount}
             error={amountError}
-            canContinue={canContinue}
+            canContinue={canContinue && !(renderImmediatePayment && schedule)}
+            immediateOnly={Boolean(renderImmediatePayment)}
             schedule={schedule}
             referenceDate={referenceDate}
             onBlur={() => setAmountTouched(true)}
@@ -189,8 +203,13 @@ export function PaymentsV2Prototype({
               if (amount) setAmountTouched(true);
               setShowRecipientPlaceholder(false);
             }}
-            onContinue={() => setShowRecipientPlaceholder(true)}
+            onContinue={() => {
+              if (!renderImmediatePayment) setShowRecipientPlaceholder(true);
+              else if (parsedAmount.valid && !schedule) setImmediatePayment({ account, amountMinor: parsedAmount.amountMinor });
+            }}
           />
+        ) : renderImmediatePayment ? (
+          <Alert variant="informational"><AlertDescription>Choose Single to make an immediate payment to one saved recipient.</AlertDescription></Alert>
         ) : (
           <MultipleRecipientSelection
             recipients={allRecipients}
@@ -235,11 +254,12 @@ function PaymentModeControl({ value, onChange }: Readonly<{ value: PaymentMode; 
   );
 }
 
-function SinglePaymentSection({ value, receivingAmount, error, canContinue, schedule, referenceDate, onBlur, onValueChange, onSchedule, onUseImmediate, onContinue }: Readonly<{
+function SinglePaymentSection({ value, receivingAmount, error, canContinue, immediateOnly, schedule, referenceDate, onBlur, onValueChange, onSchedule, onUseImmediate, onContinue }: Readonly<{
   value: string;
   receivingAmount: string;
   error?: string;
   canContinue: boolean;
+  immediateOnly: boolean;
   schedule?: PrototypeSchedule;
   referenceDate: string;
   onBlur: () => void;
@@ -282,13 +302,21 @@ function SinglePaymentSection({ value, receivingAmount, error, canContinue, sche
           </div>
         </div>
       </div>
-      <PaymentTiming
+      {immediateOnly ? (
+        <section className="payments-v2-timing-summary" aria-labelledby="payments-v2-timing-heading">
+          <div>
+            <h2 id="payments-v2-timing-heading">Send as soon as possible</h2>
+            <p>Send this payment when you confirm. Scheduling is unavailable.</p>
+          </div>
+          <Button type="button" variant="secondary" size="small" disabled>Schedule</Button>
+        </section>
+      ) : <PaymentTiming
         schedule={schedule}
         referenceDate={referenceDate}
         onSchedule={onSchedule}
         onUseImmediate={onUseImmediate}
-      />
-      <div className="payments-v2-primary-action"><Button type="button" disabled={!canContinue} onClick={onContinue}>Continue to recipient</Button></div>
+      />}
+      <div className="payments-v2-primary-action"><Button id="payments-v2-continue-to-recipient" type="button" disabled={!canContinue} onClick={onContinue}>Continue to recipient</Button></div>
     </div>
   );
 }
@@ -486,7 +514,7 @@ function AccountSelector({ accounts, selected, onSelect }: Readonly<{
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button className="payments-v2-account-trigger" type="button" aria-label={selected ? `Change account. Current account ${selected.name}, ${selected.maskedIdentifier}, available balance ${formatMinorCurrencyAmount(selected.availableBalanceMinor, "GBP")}` : "Choose a source account"}>
+        <button id="payments-v2-source-account" className="payments-v2-account-trigger" type="button" aria-label={selected ? `Change account. Current account ${selected.name}, ${selected.maskedIdentifier}, available balance ${formatMinorCurrencyAmount(selected.availableBalanceMinor, "GBP")}` : "Choose a source account"}>
           <span className="payments-v2-account-heading"><span className="payments-v2-account-name"><Icon name="card" /><strong>{selected?.name ?? "Choose an account"}</strong></span><Icon name="chevron-right" /></span>
           {selected && <>
             <span className="identifier payments-v2-muted">{selected.maskedIdentifier}</span>

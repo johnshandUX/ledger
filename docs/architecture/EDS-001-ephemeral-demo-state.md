@@ -156,7 +156,7 @@ The Ledger Design System remains outside this chain and owns reusable presentati
 | **Compliant** | The root layout owns a per-application React provider with a normalized delta overlay, tombstones, immutable reducer transitions and reset semantics. Browser verification covers client navigation, reload reset and separate-instance isolation. |
 | **Compliant** | Pure effective-state selectors resolve accounts, balances, payments, payment approvals and users without React, browser APIs, storage, clocks or randomness. Memoised client hooks expose them without moving existing routes across the client boundary. |
 | **Partially compliant** | Overview and detail routes remain Server Components that read the deterministic baseline directly. This preserves the current read-only experience, but future interactive views must read effective state in focused client descendants rather than expecting Server Components to observe the client overlay. |
-| **Not yet implemented** | Named financial mutation operations, feature-specific validation, lifecycle rules, effective calculated summaries and atomic multi-record actions are deliberately introduced with the product capabilities that need them. Their absence is not a current defect. |
+| **Phase 3 implemented** | The PaymentsV2 confirmation executes an immediate GBP payment against the latest session state. Payments, Accounts, transaction history, Cashflow and Reporting consume the resulting effective records. Cashflow preserves baseline actuals and future movements, and generated reports retain point-in-time outputs. |
 | **Not compliant** | None identified in the current implementation. |
 
 The module-level baseline is safe only while treated as immutable. Future infrastructure should make that constraint explicit and should initialise per application instance rather than using a mutable module singleton, which could leak between server requests.
@@ -188,6 +188,8 @@ For each product capability:
 6. Verify resulting state, cross-route consistency, reload reset and baseline immutability.
 
 Payments is the proposed first feature increment. Its assessment and approval decisions are recorded in [Payments ephemeral operations plan](payments-ephemeral-operations-plan.md). User Management, Account Administration and later domains follow the same sequence only when their product work begins.
+
+The [approved immediate GBP execution increment](payments-immediate-execution.md) adds a named execution command, session transactions and balances derived from those booked movements under the existing provider.
 
 ## Compliance verification
 

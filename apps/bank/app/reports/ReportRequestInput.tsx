@@ -6,34 +6,37 @@ import { Icon } from "@johnshandux/ledger-design-system/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getBankOrganisationAccess } from "../../src/finance/organisations";
-import { amountInputToMinor, resolveReportPeriod, type ReportConfiguration } from "../../src/reporting/configuration";
+import { resolveReportPeriod, type ReportConfiguration } from "../../src/reporting/configuration";
 import { reportingConversationInterpreter, type ReportingConversationAction, type ReportingConversationContext } from "../../src/reporting/conversation";
-import { queryTransactionsForReport } from "../../src/reporting/query";
+import { queryTransactionsForReport, reportQueryFromConfiguration } from "../../src/reporting/query";
 import { useBankOrganisation } from "../BankOrganisationProvider";
-import { useBankState, useDemoTemporalContext } from "../BankStateProvider";
+import { useDemoTemporalContext } from "../BankStateProvider";
 import { useReportingDispatch } from "../ReportingStateProvider";
-import { useEffectiveAccounts } from "../useBankEffectiveState";
+import { useReportingQueryData } from "./useReportingQueryData";
 import { reportSuggestions } from "./reporting-data";
 
 export function ReportRequestInput({ today }: Readonly<{ today?: string }>) {
+  const { activeOrganisationId } = useBankOrganisation();
+  return <OrganisationReportRequest key={activeOrganisationId} today={today} />;
+}
+
+function OrganisationReportRequest({ today }: Readonly<{ today?: string }>) {
   const router = useRouter();
-  const { baseline } = useBankState();
-  const effectiveAccounts = useEffectiveAccounts();
-  const { activeOrganisationId, activeMembership } = useBankOrganisation();
+  const dataset = useReportingQueryData();
+  const { activeOrganisationId, activeMembership, getActiveOrganisationAccess } = useBankOrganisation();
   const reportingDispatch = useReportingDispatch();
   const [request, setRequest] = useState("");
   const { businessDate } = useDemoTemporalContext();
   const runtimeToday = today ?? businessDate;
   const responseRef = useRef<HTMLDivElement>(null);
   const dataOrganisationId = getBankOrganisationAccess(activeOrganisationId, activeMembership.userId)!.financialDataSourceBusinessId;
-  const dataset = useMemo(() => ({ ...baseline, accounts: effectiveAccounts }), [baseline, effectiveAccounts]);
   const context = useMemo<ReportingConversationContext>(() => ({
     activeOrganisationId,
-    accounts: effectiveAccounts.filter(account => account.businessId === dataOrganisationId).map(account => ({ id: account.id, name: account.name, accountNumber: account.accountNumber, currency: account.currency, status: account.status })),
+    accounts: dataset.accounts.filter(account => account.businessId === dataOrganisationId).map(account => ({ id: account.id, name: account.name, accountNumber: account.accountNumber, currency: account.currency, status: account.status })),
     today: runtimeToday,
     capabilities: ["transaction-activity", "csv", "monthly-recurring"],
-    getCoverage: configuration => queryTransactionsForReport(dataset, queryFromConfiguration(configuration, dataOrganisationId, runtimeToday)).coverage,
-  }), [activeOrganisationId, dataOrganisationId, dataset, effectiveAccounts, runtimeToday]);
+    getCoverage: configuration => queryTransactionsForReport(dataset, reportQueryFromConfiguration(configuration, dataOrganisationId, resolveReportPeriod(configuration.period, runtimeToday))).coverage,
+  }), [activeOrganisationId, dataOrganisationId, dataset, runtimeToday]);
   const conversation = useConversation<ReportingConversationContext, ReportingConversationAction>({ interpreter: reportingConversationInterpreter, context });
   useEffect(() => { if (["clarification-required", "ready-for-action", "error"].includes(conversation.state.status)) responseRef.current?.focus(); }, [conversation.state.status]);
 
@@ -41,7 +44,11 @@ export function ReportRequestInput({ today }: Readonly<{ today?: string }>) {
   const clarification = conversation.state.clarification;
   const outcome = conversation.state.outcome;
   const action = outcome?.kind === "action" ? outcome.action : undefined;
-  const review = () => { if (!action) return; reportingDispatch({ type: "assisted-configuration-prepared", configuration: action.configuration }); router.push("/reports/new"); };
+  const review = () => {
+    if (!action || getActiveOrganisationAccess().business.id !== activeOrganisationId) return;
+    reportingDispatch({ type: "assisted-configuration-prepared", organisationId: activeOrganisationId, configuration: action.configuration });
+    router.push("/reports/new");
+  };
   const confirmClarification = () => {
     const selected = clarification?.choices.find(choice => choice.id === clarification.selectedChoiceId);
     if (selected) void submit(selected.id === "all-matching" ? "Use all matching accounts" : selected.label);
@@ -77,6 +84,5 @@ function PreparedReportAction({ action, accounts, today, onReview }: Readonly<{ 
   </ConversationAction>;
 }
 
-function queryFromConfiguration(configuration: ReportConfiguration, organisationId: string, today: string) { return { organisationId, selectedAccountIds: configuration.selectedAccountIds, period: resolveReportPeriod(configuration.period, today), direction: configuration.direction, minimumAmountMinor: amountInputToMinor(configuration.filters.minimumAmount), maximumAmountMinor: amountInputToMinor(configuration.filters.maximumAmount), currency: configuration.filters.currency || undefined }; }
 function amountSummary(configuration: ReportConfiguration) { const { minimumAmount, maximumAmount } = configuration.filters; if (minimumAmount && maximumAmount) return `${minimumAmount}–${maximumAmount}`; if (minimumAmount) return `At least ${minimumAmount}`; return `At most ${maximumAmount}`; }
 function formatDate(value: string) { return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)); }

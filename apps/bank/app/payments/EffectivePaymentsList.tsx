@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { calendarDateInTimeZone } from "@johnshandux/ledger-synthetic-finance";
 import { useEffectiveAccounts, useEffectiveBeneficiaries, useEffectivePaymentApprovals, useEffectivePayments } from "../useBankEffectiveState";
-import { useDemoTemporalContext } from "../BankStateProvider";
+import { useBankState, useDemoTemporalContext } from "../BankStateProvider";
 import type { BankPayment } from "../../src/finance/payments";
 import { PaymentsDataTable } from "./PaymentsDataTable";
 
@@ -13,17 +13,19 @@ export function EffectivePaymentsOverview() {
   const accounts = useEffectiveAccounts();
   const beneficiaries = useEffectiveBeneficiaries();
   const approvals = useEffectivePaymentApprovals();
+  const { overlay: { transactions } } = useBankState();
   const rows = useMemo(() => {
     const accountById = new Map(accounts.map((account) => [account.id, account]));
     const beneficiaryById = new Map(beneficiaries.map((beneficiary) => [beneficiary.id, beneficiary]));
+    const sessionOrder = new Map(transactions.createdOrder.map((id, index) => [transactions.created[id]?.paymentId, index]));
     return payments.flatMap((payment) => {
       const sourceAccount = accountById.get(payment.sourceAccountId);
       const beneficiary = beneficiaryById.get(payment.beneficiaryId);
       return sourceAccount && beneficiary
-        ? [{ ...payment, sourceAccount, beneficiary } as BankPayment]
+        ? [{ ...payment, sourceAccount, beneficiary, sessionOrder: sessionOrder.get(payment.id) } as BankPayment]
         : [];
     });
-  }, [accounts, beneficiaries, payments]);
+  }, [accounts, beneficiaries, payments, transactions]);
   const inProgress = payments.filter(({ status }) => ["scheduled", "processing"].includes(status));
   const outstandingApprovals = approvals.filter(({ status }) => status === "pending");
   const paymentsAwaitingApproval = new Set(outstandingApprovals.map(({ paymentId }) => paymentId)).size;

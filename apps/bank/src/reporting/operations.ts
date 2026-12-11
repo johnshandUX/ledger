@@ -1,19 +1,18 @@
-import type { DeepReadonly, FinanceDataset } from "@johnshandux/ledger-synthetic-finance";
 import type { ReportConfiguration } from "./configuration";
 import { amountInputToMinor, resolveReportPeriod, validateReportConfiguration } from "./configuration";
 import { serializeReportCsv } from "./csv";
-import { queryTransactionsForReport } from "./query";
+import { queryTransactionsForReport, reportQueryFromConfiguration, type ReportingQueryData } from "./query";
 import { calendarDateInTimeZone, getNextMonthlyRun } from "./schedule";
 import type { GeneratedReportOutput, RecurringReportSchedule, ReportDefinition, ReportRun } from "./types";
 
 export type ReportingOperationDependencies = Readonly<{ now: Date; referenceDate?: string; nextId: (kind: "definition" | "run" | "output" | "schedule") => string }>;
 
-export function generateOneOffReport(dataset: DeepReadonly<FinanceDataset>, configuration: ReportConfiguration, organisationId: string, dependencies: ReportingOperationDependencies, dataOrganisationId = organisationId) {
+export function generateOneOffReport(dataset: ReportingQueryData, configuration: ReportConfiguration, organisationId: string, dependencies: ReportingOperationDependencies, dataOrganisationId = organisationId) {
   if (configuration.mode !== "one-off") throw new Error("A recurring configuration cannot generate a one-off report.");
   assertValid(configuration, dependencies.now, dependencies.referenceDate);
   const createdAt = dependencies.now.toISOString();
   const period = resolveReportPeriod(configuration.period, dependencies.referenceDate ?? calendarDateInTimeZone(dependencies.now));
-  const result = queryTransactionsForReport(dataset, toQuery(configuration, dataOrganisationId, period));
+  const result = queryTransactionsForReport(dataset, reportQueryFromConfiguration(configuration, dataOrganisationId, period));
   const definitionId = dependencies.nextId("definition");
   const runId = dependencies.nextId("run");
   const outputId = dependencies.nextId("output");
@@ -29,10 +28,10 @@ export function generateOneOffReport(dataset: DeepReadonly<FinanceDataset>, conf
   return { definition, run, output, queryResult: result };
 }
 
-export function createMonthlySchedule(dataset: DeepReadonly<FinanceDataset>, configuration: ReportConfiguration, organisationId: string, dependencies: ReportingOperationDependencies, dataOrganisationId = organisationId) {
+export function createMonthlySchedule(dataset: ReportingQueryData, configuration: ReportConfiguration, organisationId: string, dependencies: ReportingOperationDependencies, dataOrganisationId = organisationId) {
   if (configuration.mode !== "recurring") throw new Error("A one-off configuration cannot create a schedule.");
   assertValid(configuration, dependencies.now, dependencies.referenceDate);
-  queryTransactionsForReport(dataset, toQuery(configuration, dataOrganisationId, resolveReportPeriod(configuration.period, dependencies.referenceDate ?? calendarDateInTimeZone(dependencies.now))));
+  queryTransactionsForReport(dataset, reportQueryFromConfiguration(configuration, dataOrganisationId, resolveReportPeriod(configuration.period, dependencies.referenceDate ?? calendarDateInTimeZone(dependencies.now))));
   const createdAt = dependencies.now.toISOString();
   const definition: ReportDefinition = { id: dependencies.nextId("definition"), name: configuration.reportName.trim(), reportType: configuration.reportType,
     selectedAccountIds: [...configuration.selectedAccountIds], reportingPeriod: { rule: "previous-calendar-month" }, direction: configuration.direction,
@@ -49,11 +48,6 @@ export function createMonthlySchedule(dataset: DeepReadonly<FinanceDataset>, con
 function assertValid(configuration: ReportConfiguration, now: Date, referenceDate?: string) {
   const errors = validateReportConfiguration(configuration, referenceDate ?? calendarDateInTimeZone(now));
   if (Object.keys(errors).length > 0) throw new Error(`Invalid report configuration: ${Object.values(errors).join(" ")}`);
-}
-function toQuery(configuration: ReportConfiguration, organisationId: string, period: { from: string; to: string }) {
-  return { organisationId, selectedAccountIds: configuration.selectedAccountIds, period, direction: configuration.direction,
-    minimumAmountMinor: amountInputToMinor(configuration.filters.minimumAmount), maximumAmountMinor: amountInputToMinor(configuration.filters.maximumAmount),
-    currency: configuration.filters.currency || undefined };
 }
 function defaultReportName(period: { from: string; to: string }) {
   const fromDate = new Date(`${period.from}T00:00:00Z`);

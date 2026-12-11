@@ -14,7 +14,7 @@ const output: GeneratedReportOutput = { id: "output-1", runId: run.id, filename:
 function Probe({ view }: { view: string }) {
   const state = useReportingState();
   const dispatch = useReportingDispatch();
-  return <div><span>{view}:{state.definitions.map(item => item.name).join(",") || "seed"}:{state.assistedConfiguration ? "assisted" : "manual"}</span><button onClick={() => dispatch({ type: "report-generated", definition, run, output })}>Generate</button><button onClick={() => dispatch({ type: "assisted-configuration-prepared", configuration: { ...initialReportConfiguration, selectedAccountIds: ["account-1"] } })}>Prepare assisted</button></div>;
+  return <div><span>{view}:{state.definitions.map(item => item.name).join(",") || "seed"}:{state.assistedConfiguration ? "assisted" : "manual"}</span><button onClick={() => dispatch({ type: "report-generated", definition, run, output })}>Generate</button><button onClick={() => dispatch({ type: "assisted-configuration-prepared", organisationId: "business-caldermere", configuration: { ...initialReportConfiguration, selectedAccountIds: ["account-1"] } })}>Prepare assisted</button></div>;
 }
 
 describe("ReportingStateProvider lifetime", () => {

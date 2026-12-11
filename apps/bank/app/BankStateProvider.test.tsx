@@ -4,15 +4,21 @@ import { act, useEffect, type Dispatch } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Payment } from "@johnshandux/ledger-synthetic-finance";
-import { bankFinanceEnvironment, createBankDemoTemporalContext } from "../src/finance/environment";
+import { createCaldermereBoundedSnapshot, type Payment } from "@johnshandux/ledger-synthetic-finance";
+import { bankFinanceEnvironment, BANK_BUSINESS_ID, createBankDemoTemporalContext } from "../src/finance/environment";
+import type { ExecuteImmediatePaymentCommand } from "../src/finance/immediate-payment";
+import { MORGAN_BUSINESS_ID } from "../src/finance/organisations";
 import type { BankEphemeralAction } from "../src/state/ephemeral-state";
 import {
   BankStateProvider,
   useBankDispatch,
   useBankState,
+  useExecuteImmediatePayment,
+  useImmediatePaymentExecution,
 } from "./BankStateProvider";
-import { useEffectivePayments } from "./useBankEffectiveState";
+import { useBankOrganisation } from "./BankOrganisationProvider";
+import { useReportingQueryData } from "./reports/useReportingQueryData";
+import { useEffectiveBalances, useEffectivePayments, useEffectiveSessionTransactions, useEffectiveTransactions } from "./useBankEffectiveState";
 
 beforeAll(() => {
   (
@@ -26,6 +32,7 @@ afterEach(async () => {
   await act(async () => {
     mountedRoots.splice(0).forEach((root) => root.unmount());
   });
+  Reflect.deleteProperty(window, "__ledgerDemoTemporalContext");
 });
 
 const createdPayment: Payment = {
@@ -225,5 +232,96 @@ describe("BankStateProvider", () => {
 
     expect(paymentResults).toHaveLength(2);
     expect(paymentResults.at(-1)).toBe(withCreatedPayment);
+  });
+});
+
+const paymentCommand: ExecuteImmediatePaymentCommand = {
+  id: "provider-booking",
+  sourceAccountId: "account-main-operating",
+  beneficiaryId: "beneficiary-apex-steel",
+  amountMinor: 12_345,
+  currency: "GBP",
+  reference: "PROVIDER-TEST",
+};
+
+function ExecutionProbe({ connect }: {
+  connect: (execute: (command: ExecuteImmediatePaymentCommand) => void, selectOrganisation: (id: string) => void) => void;
+}) {
+  const execute = useExecuteImmediatePayment();
+  const { switchActiveOrganisation } = useBankOrganisation();
+  const receipt = useImmediatePaymentExecution(paymentCommand.id);
+  const payment = useEffectivePayments().find(({ id }) => id === "payment-immediate-provider-booking");
+  const debit = useEffectiveTransactions().find(({ id }) => id === "transaction-immediate-provider-booking");
+  const balance = useEffectiveBalances().find(({ accountId }) => accountId === paymentCommand.sourceAccountId);
+  const cashflowSessionCount = useEffectiveSessionTransactions().length;
+  const reporting = useReportingQueryData();
+  const reportDebitCount = reporting.transactions.filter(transaction => transaction.paymentId === "payment-immediate-provider-booking").length;
+  useEffect(() => connect(execute, switchActiveOrganisation), [connect, execute, switchActiveOrganisation]);
+
+  return <output
+    data-result={receipt?.ok === true ? "completed" : receipt?.errors[0]?.code}
+    data-payment={payment?.status}
+    data-booking={debit?.valueDate}
+    data-balance={balance?.availableBalanceMinor}
+    data-cashflow-session-count={cashflowSessionCount}
+    data-report-debit-count={reportDebitCount}
+  />;
+}
+
+it("books once across batched clicks, isolates providers and hides Caldermere activity from Morgan", async () => {
+  const temporalContext = createBankDemoTemporalContext("2030-06-30T23:30:00.000Z");
+  const baseline = createCaldermereBoundedSnapshot(temporalContext).finance;
+  const initialFunds = baseline.balances.find(({ accountId }) => accountId === paymentCommand.sourceAccountId)!
+    .availableBalanceMinor;
+  let execute!: (command: ExecuteImmediatePaymentCommand) => void;
+  let switchOrganisation!: (id: string) => void;
+  const first = document.createElement("div");
+  const second = document.createElement("div");
+  const firstRoot = createRoot(first);
+  const secondRoot = createRoot(second);
+  mountedRoots.push(firstRoot, secondRoot);
+
+  await act(async () => {
+    firstRoot.render(<BankStateProvider
+      baseline={baseline}
+      temporalContext={temporalContext}
+      actionTimeSource={() => new Date("2030-07-03T12:00:00Z")}
+    >
+      <ExecutionProbe connect={(command, selectOrganisation) => {
+        execute = command;
+        switchOrganisation = selectOrganisation;
+      }} />
+    </BankStateProvider>);
+    secondRoot.render(<BankStateProvider baseline={baseline} temporalContext={temporalContext}>
+      <ExecutionProbe connect={() => {}} />
+    </BankStateProvider>);
+  });
+  const firstOutput = first.querySelector("output")!;
+  const secondOutput = second.querySelector("output")!;
+
+  await act(async () => {
+    execute(paymentCommand);
+    execute(paymentCommand);
+  });
+  expect(firstOutput.dataset).toMatchObject({
+    result: "completed", payment: "completed", booking: "2030-07-01",
+    balance: String(initialFunds - paymentCommand.amountMinor),
+    cashflowSessionCount: "1", reportDebitCount: "1",
+  });
+  expect(secondOutput.dataset).toEqual({ balance: String(initialFunds), cashflowSessionCount: "0", reportDebitCount: "0" });
+
+  await act(async () => {
+    switchOrganisation(MORGAN_BUSINESS_ID);
+    execute(paymentCommand);
+  });
+  expect(firstOutput.dataset).toEqual({
+    result: "unsupported-organisation", balance: String(initialFunds), cashflowSessionCount: "0", reportDebitCount: "0",
+  });
+
+  await act(async () => switchOrganisation(BANK_BUSINESS_ID));
+  expect(firstOutput.dataset).toMatchObject({
+    result: "completed", payment: "completed", booking: "2030-07-01",
+    balance: String(initialFunds - paymentCommand.amountMinor),
+    cashflowSessionCount: "1", reportDebitCount: "1",
   });
 });

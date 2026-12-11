@@ -1,4 +1,4 @@
-.report-create-page{display:grid;gap:var(--ledger-space-5);min-width:0}
+.report-create-page{display:grid;gap:var(--ledger-space-5);min-width:0;container-type:inline-size}
 .report-create-page>h1{margin:0;font-size:var(--ledger-font-size-heading-large);line-height:var(--ledger-line-height-heading-large)}
 .report-success{display:grid;gap:var(--ledger-space-2);padding:var(--ledger-space-4);border:var(--ledger-border-width-thin) solid var(--ledger-color-border-strong);border-radius:var(--ledger-radius-medium);background:var(--ledger-color-surface-subtle)}
 .report-success:focus{outline:var(--ledger-border-width-thick) solid var(--ledger-color-focus);outline-offset:var(--ledger-space-1)}
@@ -25,6 +25,7 @@
 .report-preview-sample{display:grid;gap:var(--ledger-space-2);margin:var(--ledger-space-2) 0 0;padding:0;list-style:none}
 .report-preview-sample li{display:grid;gap:var(--ledger-space-1);padding-top:var(--ledger-space-2);border-top:var(--ledger-border-width-thin) solid var(--ledger-color-border)}
 .report-preview-sample li span{font-variant-numeric:tabular-nums}
+.report-preview-sample small{overflow-wrap:anywhere}
 .report-schedule-summary{color:var(--ledger-color-text);font-weight:var(--ledger-font-weight-semibold)}
 .report-summary{position:sticky;top:var(--ledger-space-5)}
 .report-summary dl{display:grid;gap:var(--ledger-space-3);margin:0}
@@ -42,6 +43,6 @@
 .report-account-option input{width:24px;height:24px;margin:0;accent-color:var(--ledger-color-action)}
 .report-account-option span{display:grid;gap:var(--ledger-space-1);min-width:0}
 .report-account-option small{color:var(--ledger-color-text-secondary)}
-@media(max-width:800px){.report-create-layout{grid-template-columns:minmax(0,1fr)}.report-summary{position:static}.report-choice-group--inline{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:700px){.report-create-layout{grid-template-columns:minmax(0,1fr)}.report-summary{position:static}.report-choice-group--inline{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.report-create-page{padding:0 var(--ledger-space-4)}.report-section,.report-summary{padding:var(--ledger-space-4)}.report-date-grid,.report-filter-grid,.report-schedule-grid{grid-template-columns:minmax(0,1fr)}.report-filter-grid .ledger-select-field{grid-column:auto}.report-account-table{display:none}.report-account-mobile-list{display:grid;gap:var(--ledger-space-2)}.report-account-selection-heading{align-items:flex-start}.report-account-selection-heading .ledger-button{width:auto}.report-account-dialog .ledger-dialog__body{overflow-x:hidden}.report-success>div{align-items:stretch;flex-direction:column}.report-success>div>*{width:100%;box-sizing:border-box}}
 @media(max-width:360px){.report-create-page{padding:0 var(--ledger-space-3)}.report-section,.report-summary{padding:var(--ledger-space-3)}.report-account-field__value{align-items:flex-start;flex-direction:column}.report-account-field__value .ledger-button{width:100%}}

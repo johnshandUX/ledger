@@ -38,7 +38,7 @@ export type RecurringReportSchedule = Readonly<{
 export type ReportingState = Readonly<{
   definitions: readonly ReportDefinition[]; runs: readonly ReportRun[]; outputs: readonly GeneratedReportOutput[];
   schedules: readonly RecurringReportSchedule[]; latestCreatedScheduleId?: string;
-  assistedConfiguration?: ReportConfiguration;
+  assistedConfiguration?: Readonly<{ organisationId: string; configuration: ReportConfiguration }>;
 }>;
 
 export const initialReportingState: ReportingState = { definitions: [], runs: [], outputs: [], schedules: [] };

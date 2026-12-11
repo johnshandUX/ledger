@@ -74,6 +74,36 @@ export function submitPaymentInstruction(
   state: SubmitPaymentState,
   now: string,
 ): SubmitPaymentResult {
+  const validation = validatePaymentInstruction(command, state, now);
+  if (!validation.ok) return validation;
+  const { beneficiary } = validation;
+
+  const payment: Payment = {
+    id: command.id,
+    businessId: command.businessId,
+    sourceAccountId: command.sourceAccountId,
+    beneficiaryId: beneficiary.id,
+    amountMinor: command.amountMinor,
+    currency: command.currency,
+    reference: command.reference.trim(),
+    status: command.execution.kind === "immediate" ? "processing" : "scheduled",
+    createdByUserId: command.actingUserId,
+    createdAt: now,
+    ...(command.execution.kind === "scheduled" ? { scheduledFor: command.execution.date } : {}),
+  };
+  const deltas: FinanceOverlayDelta[] = [];
+  if (command.recipient.kind === "new") {
+    deltas.push({ collection: "beneficiaries", change: { kind: "create", record: beneficiary } });
+  }
+  deltas.push({ collection: "payments", change: { kind: "create", record: payment } });
+  return { ok: true, payment, beneficiary: command.recipient.kind === "new" ? beneficiary : undefined, deltas };
+}
+
+export function validatePaymentInstruction(
+  command: SubmitPaymentCommand,
+  state: SubmitPaymentState,
+  now: string,
+): Readonly<{ ok: true; beneficiary: DeepReadonly<Beneficiary> }> | Extract<SubmitPaymentResult, { ok: false }> {
   const errors: PaymentOperationError[] = [];
   const actor = state.users.find(({ id }) => id === command.actingUserId);
   if (!actor) {
@@ -127,25 +157,7 @@ export function submitPaymentInstruction(
   }
   if (errors.length || !beneficiary) return { ok: false, errors };
 
-  const payment: Payment = {
-    id: command.id,
-    businessId: command.businessId,
-    sourceAccountId: command.sourceAccountId,
-    beneficiaryId: beneficiary.id,
-    amountMinor: command.amountMinor,
-    currency: command.currency,
-    reference: command.reference.trim(),
-    status: command.execution.kind === "immediate" ? "processing" : "scheduled",
-    createdByUserId: command.actingUserId,
-    createdAt: now,
-    ...(command.execution.kind === "scheduled" ? { scheduledFor: command.execution.date } : {}),
-  };
-  const deltas: FinanceOverlayDelta[] = [];
-  if (command.recipient.kind === "new") {
-    deltas.push({ collection: "beneficiaries", change: { kind: "create", record: beneficiary } });
-  }
-  deltas.push({ collection: "payments", change: { kind: "create", record: payment } });
-  return { ok: true, payment, beneficiary: command.recipient.kind === "new" ? beneficiary : undefined, deltas };
+  return { ok: true, beneficiary };
 }
 
 function latestBalance(balances: readonly DeepReadonly<BalanceSnapshot>[], accountId: string) {

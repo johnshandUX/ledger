@@ -10,10 +10,11 @@ import type {
   PaymentApproval,
   PaymentApprovalId,
   PaymentId,
+  Transaction,
   User,
   UserId,
 } from "@johnshandux/ledger-synthetic-finance";
-import type { EntityOverlay } from "./ephemeral-state";
+import type { BankEphemeralState, EntityOverlay } from "./ephemeral-state";
 
 type EffectiveEntity = { id: string };
 export type EffectiveCollectionSource<Entity extends EffectiveEntity> = Readonly<{
@@ -38,6 +39,52 @@ export function selectEffectiveBalances(
   source: EffectiveCollectionSource<BalanceSnapshot>,
 ): readonly DeepReadonly<BalanceSnapshot>[] {
   return resolveEffectiveCollection(source.baseline, source.overlay);
+}
+
+export function selectSessionTransactions(
+  overlay: EntityOverlay<Transaction>,
+): readonly DeepReadonly<Transaction>[] {
+  return resolveEffectiveCollection([], overlay);
+}
+
+export function selectEffectiveTransactions(
+  source: EffectiveCollectionSource<Transaction>,
+): readonly DeepReadonly<Transaction>[] {
+  return resolveEffectiveCollection(source.baseline, source.overlay);
+}
+
+/** Balance overlays are adjustments to the starting snapshots, before session bookings. */
+export function selectEffectiveBookedBalances(
+  state: {
+    baseline: Pick<BankEphemeralState["baseline"], "balances">;
+    overlay: Pick<BankEphemeralState["overlay"], "balances" | "transactions">;
+  },
+): readonly DeepReadonly<BalanceSnapshot>[] {
+  const { baseline, overlay } = state;
+  const balances = selectEffectiveBalances({ baseline: baseline.balances, overlay: overlay.balances });
+  const movements = selectSessionTransactions(overlay.transactions);
+  if (movements.length === 0) return balances;
+
+  const latestByAccount = new Map<AccountId, DeepReadonly<BalanceSnapshot>>();
+  for (const balance of balances) {
+    const latest = latestByAccount.get(balance.accountId);
+    if (!latest || balance.asOf > latest.asOf) latestByAccount.set(balance.accountId, balance);
+  }
+
+  const projectedById = new Map<BalanceSnapshotId, DeepReadonly<BalanceSnapshot>>();
+  for (const movement of movements) {
+    const snapshot = latestByAccount.get(movement.accountId);
+    if (!snapshot || movement.currency !== snapshot.currency) continue;
+    const balance = projectedById.get(snapshot.id) ?? snapshot;
+    const delta = movement.direction === "debit" ? -movement.amountMinor : movement.amountMinor;
+    projectedById.set(snapshot.id, {
+      ...balance,
+      ledgerBalanceMinor: balance.ledgerBalanceMinor + delta,
+      availableBalanceMinor: balance.availableBalanceMinor + delta,
+      asOf: Date.parse(movement.bookedAt) > Date.parse(balance.asOf) ? movement.bookedAt : balance.asOf,
+    });
+  }
+  return balances.map(balance => projectedById.get(balance.id) ?? balance);
 }
 
 export function selectEffectiveBeneficiaries(

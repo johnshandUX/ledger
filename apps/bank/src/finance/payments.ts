@@ -55,6 +55,7 @@ export function getBankApprovalSummary() {
 export type BankPayment = Payment & {
   sourceAccount: Account;
   beneficiary: Beneficiary;
+  sessionOrder?: number;
 };
 
 export type BankPaymentApproval = PaymentApproval & {

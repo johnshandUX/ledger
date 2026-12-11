@@ -1,4 +1,6 @@
 import type { DeepReadonly, FinanceDataset, Transaction } from "@johnshandux/ledger-synthetic-finance";
+import { compareTransactionBookings, getBookedCalendarDate } from "../finance/transactions";
+import { amountInputToMinor, type ReportConfiguration } from "./configuration";
 import type { ReportOutputRow, ReportingDateRange, ReportingDirection } from "./types";
 
 export type ReportingQuery = Readonly<{
@@ -11,9 +13,17 @@ export type ReportingCoverage = Readonly<{
   startsBeforeObservedRecords: boolean; endsAfterObservedRecords: boolean;
 }>;
 export type ReportingQueryResult = Readonly<{ rows: readonly ReportOutputRow[]; coverage: ReportingCoverage; representedCurrencies: readonly string[] }>;
-type ReportingDataset = Pick<DeepReadonly<FinanceDataset>, "accounts" | "transactions" | "counterparties" | "payments">;
+export type ReportingQueryData = Pick<DeepReadonly<FinanceDataset>, "accounts" | "transactions" | "counterparties" | "payments">
+  & Readonly<{ sessionTransactionIds?: readonly string[] }>;
 
-export function queryTransactionsForReport(dataset: ReportingDataset, query: ReportingQuery): ReportingQueryResult {
+export function reportQueryFromConfiguration(configuration: ReportConfiguration, organisationId: string, period: ReportingDateRange): ReportingQuery {
+  return { organisationId, selectedAccountIds: configuration.selectedAccountIds, period, direction: configuration.direction,
+    minimumAmountMinor: amountInputToMinor(configuration.filters.minimumAmount),
+    maximumAmountMinor: amountInputToMinor(configuration.filters.maximumAmount),
+    currency: configuration.filters.currency || undefined };
+}
+
+export function queryTransactionsForReport(dataset: ReportingQueryData, query: ReportingQuery): ReportingQueryResult {
   const organisationAccountIds = new Set(dataset.accounts.filter(account => account.businessId === query.organisationId).map(account => account.id));
   const requestedIds = [...new Set(query.selectedAccountIds)];
   const invalidIds = requestedIds.filter(id => !organisationAccountIds.has(id));
@@ -22,31 +32,44 @@ export function queryTransactionsForReport(dataset: ReportingDataset, query: Rep
   if (ineligibleIds.length > 0) throw new Error(`Ineligible reporting account IDs: ${ineligibleIds.join(", ")}`);
   if (!["all", "incoming", "outgoing"].includes(query.direction)) throw new Error(`Unsupported reporting direction: ${query.direction}`);
   const selectedIds = new Set(requestedIds);
-  const selectedTransactions = dataset.transactions.filter(transaction => selectedIds.has(transaction.accountId));
-  const observedDates = selectedTransactions.map(transaction => bookedDate(transaction.bookedAt)).sort();
-  const earliestObservedDate = observedDates[0];
-  const latestObservedDate = observedDates.at(-1);
+  const selectedTransactions = dataset.transactions.filter(transaction => selectedIds.has(transaction.accountId))
+    .map(transaction => ({ transaction, date: getBookedCalendarDate(transaction.bookedAt) }));
+  const rangesByAccount = new Map<string, ReportingDateRange>();
+  let earliestObservedDate: string | undefined;
+  let latestObservedDate: string | undefined;
+  for (const { transaction, date } of selectedTransactions) {
+    const range = rangesByAccount.get(transaction.accountId);
+    rangesByAccount.set(transaction.accountId, {
+      from: !range || date < range.from ? date : range.from,
+      to: !range || date > range.to ? date : range.to,
+    });
+    if (!earliestObservedDate || date < earliestObservedDate) earliestObservedDate = date;
+    if (!latestObservedDate || date > latestObservedDate) latestObservedDate = date;
+  }
   const accountNames = new Map(dataset.accounts.map(account => [account.id, account.name]));
   const identifiers = new Map(dataset.accounts.map(account => [account.id, account.accountNumber ?? account.id]));
   const counterparties = new Map(dataset.counterparties.map(counterparty => [counterparty.id, counterparty.name]));
   const references = new Map(dataset.payments.map(payment => [payment.id, payment.reference]));
-  const rows = selectedTransactions.filter(transaction => matches(transaction, query)).sort(compareTransactions).map(transaction => ({
-    transactionId: transaction.id, transactionDate: bookedDate(transaction.bookedAt), bookedAt: transaction.bookedAt,
+  const sessionOrder = new Map(dataset.sessionTransactionIds?.map((id, index) => [id, index]));
+  const rows = selectedTransactions.filter(({ transaction, date }) => matches(transaction, date, query))
+    .sort(({ transaction: left }, { transaction: right }) =>
+      compareTransactionBookings(left, right, true, sessionOrder.get(left.id), sessionOrder.get(right.id)))
+    .map(({ transaction, date }) => ({
+    transactionId: transaction.id, transactionDate: date, bookedAt: transaction.bookedAt,
     accountId: transaction.accountId, accountName: accountNames.get(transaction.accountId) ?? transaction.accountId,
     accountIdentifier: identifiers.get(transaction.accountId) ?? transaction.accountId, currency: transaction.currency,
     description: transaction.description, counterparty: transaction.counterpartyId ? counterparties.get(transaction.counterpartyId) : undefined,
     paymentReference: transaction.paymentId ? references.get(transaction.paymentId) : undefined,
     direction: transaction.direction, amountMinor: transaction.amountMinor,
   } satisfies ReportOutputRow));
-  const accountsWithHistory = new Set(selectedTransactions.map(transaction => transaction.accountId));
   const observedRangesByAccount = Object.fromEntries(requestedIds.flatMap(accountId => {
-    const dates = selectedTransactions.filter(transaction => transaction.accountId === accountId).map(transaction => bookedDate(transaction.bookedAt)).sort();
-    return dates.length > 0 ? [[accountId, { from: dates[0]!, to: dates.at(-1)! }]] : [];
+    const range = rangesByAccount.get(accountId);
+    return range ? [[accountId, range]] : [];
   }));
   return { rows, coverage: {
     earliestObservedDate, latestObservedDate,
-    accountIdsWithHistory: requestedIds.filter(id => accountsWithHistory.has(id)),
-    accountIdsWithoutHistory: requestedIds.filter(id => !accountsWithHistory.has(id)),
+    accountIdsWithHistory: requestedIds.filter(id => rangesByAccount.has(id)),
+    accountIdsWithoutHistory: requestedIds.filter(id => !rangesByAccount.has(id)),
     observedRangesByAccount,
     startsBeforeObservedRecords: Object.values(observedRangesByAccount).some(range => query.period.from < range.from),
     endsAfterObservedRecords: Object.values(observedRangesByAccount).some(range => query.period.to > range.to),
@@ -55,8 +78,7 @@ export function queryTransactionsForReport(dataset: ReportingDataset, query: Rep
 
 export function isReportingAccountEligible(account: { status: string }) { return account.status !== "closed"; }
 
-function matches(transaction: DeepReadonly<Transaction>, query: ReportingQuery) {
-  const date = bookedDate(transaction.bookedAt);
+function matches(transaction: DeepReadonly<Transaction>, date: string, query: ReportingQuery) {
   if (date < query.period.from || date > query.period.to) return false;
   if (query.direction === "incoming" && transaction.direction !== "credit") return false;
   if (query.direction === "outgoing" && transaction.direction !== "debit") return false;
@@ -65,5 +87,3 @@ function matches(transaction: DeepReadonly<Transaction>, query: ReportingQuery) 
   return !(query.minimumAmountMinor !== undefined && magnitude < query.minimumAmountMinor)
     && !(query.maximumAmountMinor !== undefined && magnitude > query.maximumAmountMinor);
 }
-function bookedDate(bookedAt: string) { return bookedAt.slice(0, 10); }
-function compareTransactions(left: DeepReadonly<Transaction>, right: DeepReadonly<Transaction>) { return right.bookedAt.localeCompare(left.bookedAt) || left.id.localeCompare(right.id); }

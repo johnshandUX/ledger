@@ -4,8 +4,11 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getBankAccounts } from "../../../src/finance/accounts";
-import { BankStateProvider } from "../../BankStateProvider";
-import { ReportingStateProvider, useReportingDispatch } from "../../ReportingStateProvider";
+import { BANK_BUSINESS_ID } from "../../../src/finance/environment";
+import { MORGAN_BUSINESS_ID } from "../../../src/finance/organisations";
+import { BankStateProvider, useExecuteImmediatePayment } from "../../BankStateProvider";
+import { useBankOrganisation } from "../../BankOrganisationProvider";
+import { ReportingStateProvider, useReportingDispatch, useReportingState } from "../../ReportingStateProvider";
 import { initialReportConfiguration } from "../../../src/reporting/configuration";
 import { ReportCreationWorkspace } from "./ReportCreationWorkspace";
 
@@ -43,7 +46,7 @@ describe("ReportCreationWorkspace", () => {
       const [open, setOpen] = useState(false);
       const dispatch = useReportingDispatch();
       if (open) return <ReportCreationWorkspace accounts={getBankAccounts()} today="2026-11-12" />;
-      return <button onClick={() => { dispatch({ type: "assisted-configuration-prepared", configuration: { ...initialReportConfiguration, selectedAccountIds: ["account-main-operating"], period: { kind: "custom", from: "2026-09-01", to: "2026-09-30" }, direction: "outgoing", filters: { minimumAmount: "5000.01", maximumAmount: "", currency: "GBP" } } }); setOpen(true); }}>Open assisted report</button>;
+      return <button onClick={() => { dispatch({ type: "assisted-configuration-prepared", organisationId: "business-caldermere", configuration: { ...initialReportConfiguration, selectedAccountIds: ["account-main-operating"], period: { kind: "custom", from: "2026-09-01", to: "2026-09-30" }, direction: "outgoing", filters: { minimumAmount: "5000.01", maximumAmount: "", currency: "GBP" } } }); setOpen(true); }}>Open assisted report</button>;
     }
     await act(async () => root.render(<BankStateProvider><ReportingStateProvider><Journey /></ReportingStateProvider></BankStateProvider>));
     await act(async () => button("Open assisted report").click());
@@ -55,6 +58,56 @@ describe("ReportCreationWorkspace", () => {
     await act(async () => change(container.querySelector<HTMLInputElement>("#minimum-amount")!, "6000"));
     expect(container.querySelector<HTMLInputElement>("#minimum-amount")?.value).toBe("6000");
     expect(container.textContent).not.toContain("Report created");
+  });
+
+  it("updates the effective preview and isolates the handoff and generated output across organisation switches", async () => {
+    const today = "2026-10-07";
+    function Journey() {
+      const [open, setOpen] = useState(false);
+      const dispatch = useReportingDispatch();
+      const execute = useExecuteImmediatePayment();
+      const { switchActiveOrganisation } = useBankOrganisation();
+      const { outputs } = useReportingState();
+      return <>
+        <button onClick={() => {
+          dispatch({
+            type: "assisted-configuration-prepared",
+            organisationId: BANK_BUSINESS_ID,
+            configuration: {
+              ...initialReportConfiguration, selectedAccountIds: ["account-main-operating"],
+              period: { kind: "custom", from: today, to: today }, direction: "outgoing",
+              filters: { minimumAmount: "123.45", maximumAmount: "123.45", currency: "GBP" },
+            },
+          });
+          switchActiveOrganisation(MORGAN_BUSINESS_ID);
+          setOpen(true);
+        }}>Open Morgan report</button>
+        <button onClick={() => switchActiveOrganisation(BANK_BUSINESS_ID)}>Switch to Caldermere</button>
+        <button onClick={() => switchActiveOrganisation(MORGAN_BUSINESS_ID)}>Switch to Morgan</button>
+        <button onClick={() => execute({
+          id: "effective-report-test", sourceAccountId: "account-main-operating", beneficiaryId: "beneficiary-apex-steel",
+          amountMinor: 12_345, currency: "GBP", reference: "EFFECTIVE-PREVIEW",
+        })}>Book payment</button>
+        <output data-output-count={outputs.length}>{outputs[0]?.serializedCsv}</output>
+        {open && <ReportCreationWorkspace today={today} />}
+      </>;
+    }
+    await act(async () => root.render(<BankStateProvider actionTimeSource={actionTimeSource}><ReportingStateProvider><Journey /></ReportingStateProvider></BankStateProvider>));
+    await act(async () => button("Open Morgan report").click());
+    expect(button("Generate report").disabled).toBe(true);
+    await act(async () => button("Switch to Caldermere").click());
+    expect(container.querySelector(".report-preview-sample")?.textContent ?? "").not.toContain("EFFECTIVE-PREVIEW");
+    await act(async () => button("Book payment").click());
+    expect(container.querySelector(".report-preview-sample")?.textContent).toContain("EFFECTIVE-PREVIEW");
+    expect(container.querySelector(".report-preview-placeholder")?.textContent).toContain("1 transaction");
+    await act(async () => button("Generate report").click());
+    const output = container.querySelector("output[data-output-count]")?.textContent;
+    expect(output).toContain("EFFECTIVE-PREVIEW,Outgoing,123.45");
+    expect(container.querySelector(".report-success")).not.toBeNull();
+    await act(async () => button("Switch to Morgan").click());
+    expect(container.querySelector(".report-success")).toBeNull();
+    expect(container.querySelector(".report-preview-sample")).toBeNull();
+    expect(container.querySelector("output[data-output-count]")?.textContent).toBe(output);
   });
 
   it("confirms account selection and discards cancelled draft changes", async () => {

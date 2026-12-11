@@ -15,16 +15,17 @@ import { BANK_BUSINESS_ID } from "../src/finance/environment";
 import {
   selectEffectiveAccountById,
   selectEffectiveAccounts,
-  selectEffectiveBalanceById,
-  selectEffectiveBalances,
+  selectEffectiveBookedBalances,
   selectEffectiveBeneficiaries,
   selectEffectiveBeneficiaryById,
   selectEffectivePaymentApprovalById,
   selectEffectivePaymentApprovals,
   selectEffectivePaymentById,
   selectEffectivePayments,
+  selectEffectiveTransactions,
   selectEffectiveUserById,
   selectEffectiveUsers,
+  selectSessionTransactions,
 } from "../src/state/effective-state";
 import { useBankState } from "./BankStateProvider";
 
@@ -49,10 +50,27 @@ export function useEffectiveAccountById(accountId: AccountId) {
 
 export function useEffectiveBalances() {
   const { baseline, overlay } = useBankState();
+  const { balances, transactions } = overlay;
   return useMemo(
-    () => selectEffectiveBalances({ baseline: baseline.balances, overlay: overlay.balances }),
-    [baseline.balances, overlay.balances],
+    () => selectEffectiveBookedBalances({
+      baseline: { balances: baseline.balances },
+      overlay: { balances, transactions },
+    }),
+    [baseline.balances, balances, transactions],
   );
+}
+
+export function useEffectiveTransactions() {
+  const { baseline, overlay } = useBankState();
+  return useMemo(
+    () => selectEffectiveTransactions({ baseline: baseline.transactions, overlay: overlay.transactions }),
+    [baseline.transactions, overlay.transactions],
+  );
+}
+
+export function useEffectiveSessionTransactions() {
+  const { overlay: { transactions } } = useBankState();
+  return useMemo(() => selectSessionTransactions(transactions), [transactions]);
 }
 
 export function useEffectiveLiquidityPosition() {
@@ -95,14 +113,7 @@ export function useEffectiveBeneficiaryById(beneficiaryId: BeneficiaryId) {
 }
 
 export function useEffectiveBalanceById(balanceId: BalanceSnapshotId) {
-  const { baseline, overlay } = useBankState();
-  return useMemo(
-    () => selectEffectiveBalanceById(
-      { baseline: baseline.balances, overlay: overlay.balances },
-      balanceId,
-    ),
-    [balanceId, baseline.balances, overlay.balances],
-  );
+  return useEffectiveBalances().find(({ id }) => id === balanceId);
 }
 
 export function useEffectivePayments() {

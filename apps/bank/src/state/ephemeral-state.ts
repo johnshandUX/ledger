@@ -6,8 +6,15 @@ import type {
   FinanceDataset,
   Payment,
   PaymentApproval,
+  Transaction,
   User,
 } from "@johnshandux/ledger-synthetic-finance";
+import {
+  executeImmediatePayment,
+  type ExecuteImmediatePaymentCommand,
+  type ImmediatePaymentExecutionContext,
+  type ImmediatePaymentExecutionResult,
+} from "../finance/immediate-payment";
 
 export type OverlayPatch<Entity extends { id: string }> = Readonly<
   Partial<Omit<Entity, "id">>
@@ -26,6 +33,7 @@ export type FinanceOverlay = Readonly<{
   beneficiaries: EntityOverlay<Beneficiary>;
   payments: EntityOverlay<Payment>;
   paymentApprovals: EntityOverlay<PaymentApproval>;
+  transactions: EntityOverlay<Transaction>;
   users: EntityOverlay<User>;
 }>;
 
@@ -37,6 +45,7 @@ type OverlayEntityMap = {
   beneficiaries: Beneficiary;
   payments: Payment;
   paymentApprovals: PaymentApproval;
+  transactions: Transaction;
   users: User;
 };
 
@@ -45,22 +54,31 @@ type OverlayChange<Entity extends { id: string }> =
   | Readonly<{ kind: "update"; id: Entity["id"]; changes: OverlayPatch<Entity> }>
   | Readonly<{ kind: "tombstone"; id: Entity["id"] }>;
 
+type BankOverlayCollection = Exclude<FinanceOverlayCollection, "transactions">;
+
 export type FinanceOverlayDelta = {
-  [Collection in FinanceOverlayCollection]: Readonly<{
+  [Collection in BankOverlayCollection]: Readonly<{
     collection: Collection;
     change: OverlayChange<OverlayEntityMap[Collection]>;
   }>;
-}[FinanceOverlayCollection];
+}[BankOverlayCollection];
 
 export type BankEphemeralState = Readonly<{
   baseline: DeepReadonly<FinanceDataset>;
   overlay: FinanceOverlay;
+  paymentExecutions?: ReadonlyMap<string, ReadonlyMap<string, ImmediatePaymentExecutionResult>>;
 }>;
 
 export type BankEphemeralAction =
   | Readonly<{ type: "apply-overlay-delta"; delta: FinanceOverlayDelta }>
   | Readonly<{ type: "apply-overlay-deltas"; deltas: readonly FinanceOverlayDelta[] }>
   | Readonly<{ type: "reset-overlay" }>;
+
+export type BankStateAction = BankEphemeralAction | Readonly<{
+  type: "execute-immediate-payment";
+  command: ExecuteImmediatePaymentCommand;
+  context: ImmediatePaymentExecutionContext;
+}>;
 
 function createEntityOverlay<Entity extends { id: string }>(): EntityOverlay<Entity> {
   return { created: {}, createdOrder: [], updated: {}, tombstones: {} };
@@ -73,6 +91,7 @@ export function createInitialFinanceOverlay(): FinanceOverlay {
     beneficiaries: createEntityOverlay<Beneficiary>(),
     payments: createEntityOverlay<Payment>(),
     paymentApprovals: createEntityOverlay<PaymentApproval>(),
+    transactions: createEntityOverlay<Transaction>(),
     users: createEntityOverlay<User>(),
   };
 }
@@ -85,10 +104,30 @@ export function createBankEphemeralState(
 
 export function bankEphemeralReducer(
   state: BankEphemeralState,
-  action: BankEphemeralAction,
+  action: BankStateAction,
 ): BankEphemeralState {
   if (action.type === "reset-overlay") {
     return { baseline: state.baseline, overlay: createInitialFinanceOverlay() };
+  }
+
+  if (action.type === "execute-immediate-payment") {
+    const { organisationId } = action.context;
+    const receipts = state.paymentExecutions?.get(organisationId);
+    if (receipts?.get(action.command.id)?.ok) return state;
+
+    const result = executeImmediatePayment(action.command, state, action.context);
+    const nextReceipts = new Map(receipts).set(action.command.id, result);
+    const paymentExecutions = new Map(state.paymentExecutions).set(organisationId, nextReceipts);
+    if (!result.ok) return { ...state, paymentExecutions };
+    return {
+      ...state,
+      paymentExecutions,
+      overlay: {
+        ...state.overlay,
+        payments: applyOverlayChange(state.overlay.payments, { kind: "create", record: result.payment }),
+        transactions: applyOverlayChange(state.overlay.transactions, { kind: "create", record: result.transaction }),
+      },
+    };
   }
 
   if (action.type === "apply-overlay-deltas") {
@@ -103,7 +142,7 @@ export function bankEphemeralReducer(
   const next = applyOverlayChange(current, action.delta.change as OverlayChange<{ id: string }>);
 
   return {
-    baseline: state.baseline,
+    ...state,
     overlay: { ...state.overlay, [collection]: next },
   };
 }
