@@ -33,6 +33,7 @@ import {
   type BankEphemeralState,
   type BankStateAction,
 } from "../src/state/ephemeral-state";
+import { personalDefaults, personalKey, type SettingsCommand } from "../src/state/workspace-settings";
 import { BankOrganisationProvider, useBankOrganisation } from "./BankOrganisationProvider";
 
 const BankStateContext = createContext<BankEphemeralState | undefined>(undefined);
@@ -116,15 +117,19 @@ export function BankStateProvider({
 }
 
 function OrganisationScopedBankState({ state, children }: { state: BankEphemeralState; children: ReactNode }) {
-  const { activeOrganisationId } = useBankOrganisation();
-  const { baseline, overlay, paymentExecutions } = state;
+  const { activeOrganisationId, activeMembership } = useBankOrganisation();
+  const { baseline, overlay, paymentExecutions, settings } = state;
+  const key = personalKey(activeOrganisationId, activeMembership.userId);
+  const personal = settings?.personal?.[key];
+  const business = activeOrganisationId === BANK_BUSINESS_ID ? settings?.business : undefined;
   const visibleOverlay = activeOrganisationId === BANK_BUSINESS_ID ? overlay : baselineOnlyOverlay;
   const receipts = paymentExecutions?.get(activeOrganisationId);
   const visibleState = useMemo(() => ({
     baseline,
     overlay: visibleOverlay,
+    settings: { personal: personal && { [key]: personal }, business },
     paymentExecutions: receipts && new Map([[activeOrganisationId, receipts]]),
-  }), [activeOrganisationId, baseline, visibleOverlay, receipts]);
+  }), [activeOrganisationId, baseline, visibleOverlay, receipts, key, personal, business]);
   return <BankStateContext value={visibleState}>{children}</BankStateContext>;
 }
 
@@ -177,4 +182,18 @@ export function useCaptureActionTimestamp(): () => DemoActionTimestamp {
 
 export function useBankRuntimeData(): BankRuntimeData | undefined {
   return useContext(BankRuntimeDataContext);
+}
+
+export function usePersonalSettings() {
+  const { activeOrganisationId, activeMembership } = useBankOrganisation();
+  return useBankState().settings?.personal?.[personalKey(activeOrganisationId, activeMembership.userId)] ?? personalDefaults;
+}
+
+export function useConfigureWorkspace() {
+  const dispatch = useBankStateDispatch();
+  const { getActiveOrganisationAccess } = useBankOrganisation();
+  return useCallback((command: SettingsCommand) => {
+    const { business, membership } = getActiveOrganisationAccess();
+    dispatch({ type: "configure-workspace", organisation: business.id, user: membership.userId, command });
+  }, [dispatch, getActiveOrganisationAccess]);
 }

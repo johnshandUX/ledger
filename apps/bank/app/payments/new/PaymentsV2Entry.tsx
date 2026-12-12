@@ -9,7 +9,8 @@ import { isExternalGbpBeneficiary } from "../../../src/finance/immediate-payment
 import { getPaymentSourceEligibility } from "../../../src/finance/payment-sources";
 import { maskAccountNumber } from "../../../src/presentation/payments";
 import { useEffectiveAccounts, useEffectiveBalances, useEffectiveBeneficiaries } from "../../useBankEffectiveState";
-import { useBankState, useDemoTemporalContext } from "../../BankStateProvider";
+import { canDefaultPaymentSource } from "../../../src/state/workspace-settings";
+import { useBankState, useDemoTemporalContext, usePersonalSettings } from "../../BankStateProvider";
 import { useBankOrganisation } from "../../BankOrganisationProvider";
 import { PaymentsV2Prototype } from "../../dev/payments-v2/PaymentsV2Prototype";
 import type { PrototypeAccount, PrototypeRecipient } from "../../dev/payments-v2/prototype-model";
@@ -38,7 +39,10 @@ function CaldermerePaymentEntry({
 }: PaymentsV2EntryProps) {
   const [draft, setDraft] = useState<PaymentRecipientDraft>({ recipientId: "", reference: "" });
   const commandId = useRef<string>(undefined);
-  const { baseline } = useBankState();
+  const state = useBankState();
+  const { baseline } = state;
+  const { activeMembership, activeOrganisationId } = useBankOrganisation();
+  const { paymentAccount } = usePersonalSettings();
   const { businessDate: referenceDate } = useDemoTemporalContext();
   const effectiveAccounts = useEffectiveAccounts();
   const effectiveBalances = useEffectiveBalances();
@@ -70,8 +74,10 @@ function CaldermerePaymentEntry({
   const requestedBalance = requestedAccount
     ? getLatestBalanceForAccount(effectiveBalances, requestedAccount.id)
     : undefined;
+  const defaultAvailable = canDefaultPaymentSource(state, activeOrganisationId, activeMembership.userId)
+    && accounts.some(account => account.id === paymentAccount);
   const sourceAccountSelectionError = !sourceAccountRequested
-    ? undefined
+    ? paymentAccount && !defaultAvailable ? "Your default account is no longer available for payments. Choose another account." : undefined
     : !requestedAccount
       ? "The selected source account is unavailable. Choose an eligible account to continue."
       : requestedEligibility && !requestedEligibility.eligible
@@ -79,9 +85,9 @@ function CaldermerePaymentEntry({
         : !requestedBalance
           ? "The selected account balance is unavailable. Choose another eligible account to continue."
           : undefined;
-  const initialSourceAccountId = sourceAccountRequested && !sourceAccountSelectionError
-    ? requestedSourceAccountId
-    : undefined;
+  const initialSourceAccountId = sourceAccountSelectionError
+    ? undefined
+    : sourceAccountRequested ? requestedSourceAccountId : defaultAvailable ? paymentAccount : undefined;
 
   return (
     <PaymentsV2Prototype

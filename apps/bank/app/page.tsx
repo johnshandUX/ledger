@@ -1,3 +1,5 @@
+import { PageHeader } from "@johnshandux/ledger-design-system";
+import { SettingsAction } from "./workspace-settings/SettingsAction";
 import Link from "next/link";
 import "./accounts.css";
 import { ProductShell } from "./ProductShell";
@@ -8,10 +10,9 @@ export default function Home() {
   return (
     <ProductShell activeRoute="accounts">
       <div className="page">
-        <header className="accounts-page-header">
-          <h1>Accounts</h1>
-          <Link className="ledger-button ledger-button--primary primary-action" href="/payments/new">New payment</Link>
-        </header>
+        <PageHeader className="accounts-page-header" identity={<h1>Accounts</h1>}
+          utilityActions={<SettingsAction href="/accounts/settings" label="Accounts settings" />}
+          primaryActions={<Link className="ledger-button ledger-button--primary" href="/payments/new">New payment</Link>} />
 
         <FinancialSummary />
 

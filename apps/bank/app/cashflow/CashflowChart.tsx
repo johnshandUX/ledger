@@ -80,7 +80,7 @@ export function selectForecastEventMarkers(points: readonly InspectablePoint[], 
     .sort((a, b) => a.pointIndex - b.pointIndex);
 }
 
-export function CashflowChart({ data, selectionRequest }: { data: CashflowChartData; selectionRequest?: CashflowSelectionRequest }) {
+export function CashflowChart({ data, selectionRequest, showEstimatedMarkers = true }: { data: CashflowChartData; selectionRequest?: CashflowSelectionRequest; showEstimatedMarkers?: boolean }) {
   const titleId = useId();
   const descriptionId = useId();
   const instructionsId = useId();
@@ -268,7 +268,7 @@ export function CashflowChart({ data, selectionRequest }: { data: CashflowChartD
           <line className="cashflow-today-rule" x1={geometry.x(data.historical.length - 1)} x2={geometry.x(data.historical.length - 1)} y1={geometry.plot.top} y2={geometry.height - geometry.plot.bottom} aria-hidden="true" />
           <text className="cashflow-today-label" x={geometry.x(data.historical.length - 1)} y={18} aria-hidden="true">Valuation date</text>
 
-          {eventMarkers.map(marker => marker.classification === "confirmed"
+          {eventMarkers.filter(marker => showEstimatedMarkers || marker.classification === "confirmed").map(marker => marker.classification === "confirmed"
             ? <rect key={`marker-${marker.pointIndex}`} className="cashflow-event-marker cashflow-event-marker--confirmed" x={geometry.x(marker.pointIndex) - 4.5} y={geometry.y(points[marker.pointIndex]!.balanceMinor) - 4.5} width="9" height="9" rx="1" aria-hidden="true" />
             : <circle key={`marker-${marker.pointIndex}`} className="cashflow-event-marker cashflow-event-marker--estimated" cx={geometry.x(marker.pointIndex)} cy={geometry.y(points[marker.pointIndex]!.balanceMinor)} r="4.5" aria-hidden="true" />)}
 
@@ -292,7 +292,7 @@ export function CashflowChart({ data, selectionRequest }: { data: CashflowChartD
 
       <div className="cashflow-event-key" aria-label="Forecast event marker legend">
         <span><i className="cashflow-event-key__confirmed" />Confirmed movement</span>
-        <span><i className="cashflow-event-key__estimated" />Material estimated movement</span>
+        {showEstimatedMarkers && <span><i className="cashflow-event-key__estimated" />Material estimated movement</span>}
       </div>
 
       <div className="cashflow-chart-footer">

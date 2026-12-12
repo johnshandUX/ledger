@@ -1,0 +1,28 @@
+.ledger-settings__heading { overflow-wrap: anywhere; }
+.workspace-settings-form {
+  display: grid;
+  gap: var(--ledger-space-2);
+  justify-items: start;
+  min-inline-size: 0;
+}
+.workspace-settings-form > .ledger-field { inline-size: 100%; }
+.ledger-settings__control > .ledger-select-field > .ledger-select-label,
+.workspace-settings-form > .ledger-select-field > .ledger-select-label,
+.workspace-settings-form > .ledger-textarea-field > .ledger-textarea-label,
+.workspace-settings-form > .ledger-input-field:has(.workspace-settings-text-control) > label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.workspace-settings-form > .ledger-input-field,
+.workspace-settings-form > .ledger-textarea-field,
+.workspace-settings-form > .ledger-select-field { inline-size: 100%; }
+.workspace-settings-form .ledger-button[aria-disabled="true"] {
+  color: var(--ledger-color-text-disabled);
+  background: var(--ledger-color-surface-disabled);
+  border-color: var(--ledger-color-control-border-disabled);
+  cursor: default;
+}
+.workspace-settings-form [role="status"]:empty { position: absolute; }

@@ -1,10 +1,10 @@
 "use client";
 
 import type { FinanceDataset } from "@johnshandux/ledger-synthetic-finance";
-import { formatCurrencyAmount } from "@johnshandux/ledger-design-system";
+import { Alert, AlertDescription, formatCurrencyAmount } from "@johnshandux/ledger-design-system";
 import { useMemo, useState } from "react";
 import { createCashflowChartData } from "../../src/finance/cashflow";
-import { useBankRuntimeData, useBankState } from "../BankStateProvider";
+import { useBankRuntimeData, useBankState, usePersonalSettings } from "../BankStateProvider";
 import { useEffectiveAccounts, useEffectiveBalances, useEffectivePayments, useEffectiveSessionTransactions } from "../useBankEffectiveState";
 import { CashflowChart, type CashflowChartData, type CashflowSelectionRequest } from "./CashflowChart";
 import { CashflowSupport } from "./CashflowSupport";
@@ -70,7 +70,9 @@ export function createCashflowViewModel(data: CashflowChartData): CashflowViewMo
 }
 
 export function CashflowExperience() {
-  const { baseline } = useBankState();
+  const { baseline, settings } = useBankState();
+  const { estimatedMarkers } = usePersonalSettings();
+  const minimum = settings?.business?.cashMinimum;
   const runtimeData = useBankRuntimeData();
   const accounts = useEffectiveAccounts();
   const balances = useEffectiveBalances();
@@ -112,7 +114,10 @@ export function CashflowExperience() {
       </div>
     </section>
 
-    <CashflowChart data={data} selectionRequest={selectionRequest} />
+    {minimum != null && viewModel.lowestPositionMinor < minimum && <Alert variant="warning">
+      <AlertDescription>Forecast cash falls below the {exactCurrency(minimum)} minimum on {formatDate(viewModel.lowestPositionDate)}.</AlertDescription>
+    </Alert>}
+    <CashflowChart data={data} selectionRequest={selectionRequest} showEstimatedMarkers={estimatedMarkers} />
 
     <section className="cashflow-insight" aria-labelledby="cashflow-insight-title">
       <div>

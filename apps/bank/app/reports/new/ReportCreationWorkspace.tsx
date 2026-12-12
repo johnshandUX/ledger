@@ -12,7 +12,7 @@ import { isReportingAccountEligible, queryTransactionsForReport, reportQueryFrom
 import { downloadReportOutput } from "../../../src/reporting/csv";
 import { createMonthlySchedule, generateOneOffReport } from "../../../src/reporting/operations";
 import type { GeneratedReportOutput } from "../../../src/reporting/types";
-import { useCaptureActionTimestamp, useDemoTemporalContext } from "../../BankStateProvider";
+import { useCaptureActionTimestamp, useDemoTemporalContext, usePersonalSettings } from "../../BankStateProvider";
 import { useBankOrganisation } from "../../BankOrganisationProvider";
 import { useReportingDispatch, useReportingIdSource, useReportingState } from "../../ReportingStateProvider";
 import { useReportingQueryData } from "../useReportingQueryData";
@@ -97,7 +97,15 @@ function OrganisationReportCreation({ today }: { today?: string }) {
   const nextId = useReportingIdSource();
   const assisted = reportingState.assistedConfiguration?.organisationId === activeOrganisationId
     ? reportingState.assistedConfiguration.configuration : undefined;
-  const [configuration, setConfiguration] = useState<ReportConfiguration>(() => assisted ?? initialReportConfiguration);
+  const { reportPeriod, reportDelivery } = usePersonalSettings();
+  const [configuration, setConfiguration] = useState<ReportConfiguration>(() => {
+    const draft = assisted ?? initialReportConfiguration;
+    return {
+      ...draft,
+      period: assisted?.period ?? { kind: reportPeriod },
+      schedule: { ...draft.schedule, delivery: reportDelivery },
+    };
+  });
   const [showFilters, setShowFilters] = useState(() => Boolean(assisted?.filters.minimumAmount || assisted?.filters.maximumAmount || assisted?.filters.currency));
   const [submittingSchedule, setSubmittingSchedule] = useState(false);
   const submittingScheduleRef = useRef(false);
@@ -162,7 +170,7 @@ function OrganisationReportCreation({ today }: { today?: string }) {
 
         <section className="report-section"><h2>Output and delivery</h2>
           <Select id="output-format" label="Output format" value="csv" onChange={() => {}} options={[{ label: "CSV", value: "csv" }]} />
-          <Checkbox id="recurring-report" label="Make this a recurring report" hint="Generate this report automatically." checked={recurring} onChange={event => update({ mode: event.currentTarget.checked ? "recurring" : "one-off", period: event.currentTarget.checked ? { kind: "previous-calendar-month" } : { kind: "last-month" } })} />
+          <Checkbox id="recurring-report" label="Make this a recurring report" hint="Generate this report automatically." checked={recurring} onChange={event => update({ mode: event.currentTarget.checked ? "recurring" : "one-off", period: event.currentTarget.checked ? { kind: "previous-calendar-month" } : { kind: reportPeriod } })} />
           {recurring && <div className="report-schedule-fields">
             <Select label="Frequency" value="monthly" onChange={() => {}} options={[{ label: "Monthly", value: "monthly" }]} />
             <div className="report-schedule-grid"><Select label="Execution day" value={configuration.schedule.executionDay} onChange={event => update({ schedule: { ...configuration.schedule, executionDay: event.currentTarget.value as ReportConfiguration["schedule"]["executionDay"] } })} options={dayOptions} /><Select label="Execution time" value={configuration.schedule.executionTime} onChange={event => update({ schedule: { ...configuration.schedule, executionTime: event.currentTarget.value as ReportConfiguration["schedule"]["executionTime"] } })} options={[{ label: "06:00", value: "06:00" }, { label: "09:00", value: "09:00" }, { label: "18:00", value: "18:00" }]} /></div>

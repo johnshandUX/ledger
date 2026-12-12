@@ -51,7 +51,22 @@
   padding: 0;
 }
 
+.product-shell[data-navigation-mode="inline"][data-navigation-open="false"]
+.ledger-app-shell__main:has(.ledger-page-header) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.product-shell[data-navigation-mode="inline"][data-navigation-open="false"]
+.ledger-app-shell__main:has(.ledger-page-header) > .bank-workspace-header {
+  position: static;
+  padding-block-end: 0;
+}
+
 @media (max-width: 740px) {
+  .product-shell[data-navigation-mode="inline"][data-navigation-open="true"]:has(.ledger-page-header) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .product-shell .ledger-app-shell__main {
     grid-template-rows: auto minmax(0, 1fr);
   }

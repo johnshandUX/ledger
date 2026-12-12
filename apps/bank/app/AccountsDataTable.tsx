@@ -8,6 +8,9 @@ import { Icon } from "@johnshandux/ledger-design-system/icons";
 import type { BankAccount } from "../src/finance/accounts";
 import { formatAccountType } from "../src/presentation/accountDetail";
 import { formatMinorCurrencyAmount } from "../src/presentation/money";
+import { monitoredBalance } from "../src/state/workspace-settings";
+import { useBankOrganisation } from "./BankOrganisationProvider";
+import { useBankState, usePersonalSettings } from "./BankStateProvider";
 import { MobileTableSortControls } from "./MobileTableSortControls";
 import { useEffectiveAccounts, useEffectiveBalances } from "./useBankEffectiveState";
 
@@ -81,6 +84,19 @@ export function createAccountsPresentationRowModel(accounts: readonly BankAccoun
 }
 
 export function AccountsDataTable({ accounts }: { accounts?: readonly BankAccount[] }) {
+  const { activeOrganisationId, activeMembership } = useBankOrganisation();
+  const { accountOrder } = usePersonalSettings();
+  return <AccountsList key={JSON.stringify([activeOrganisationId, activeMembership.userId, accountOrder])} accounts={accounts} />;
+}
+
+function AccountsList({ accounts }: { accounts?: readonly BankAccount[] }) {
+  const preferences = usePersonalSettings();
+  const business = useBankState().settings?.business;
+  const preferredBalance = preferences.accountBalance === "current" ? "currentBalance" : "availableBalance";
+  const preferredSort = preferences.accountOrder === "default" || preferences.accountOrder === "source" ? undefined : {
+    columnId: "account",
+    direction: preferences.accountOrder === "account-descending" ? "descending" as const : "ascending" as const,
+  };
   const effectiveAccountRecords = useEffectiveAccounts();
   const effectiveBalances = useEffectiveBalances();
   const effectiveAccounts = useMemo(() => {
@@ -96,7 +112,7 @@ export function AccountsDataTable({ accounts }: { accounts?: readonly BankAccoun
       const source = sourceById.get(account.id);
       const balance = latestBalanceByAccountId.get(account.id);
 
-      if (!source || !balance) return [];
+      if (!source || !balance || (!preferences.showClosed && account.status === "closed")) return [];
 
       return [{
         ...source,
@@ -106,16 +122,33 @@ export function AccountsDataTable({ accounts }: { accounts?: readonly BankAccoun
         balanceAsOf: balance.asOf,
       }];
     });
-  }, [accounts, effectiveAccountRecords, effectiveBalances]);
-  const [state, setState] = useState<DataTableState>({ query: "", filters: {}, pageIndex: 0, pageSize: 20 });
+  }, [accounts, effectiveAccountRecords, effectiveBalances, preferences.showClosed]);
+  const [state, setState] = useState<DataTableState>({ query: "", filters: {}, pageIndex: 0, pageSize: 20, sort: preferredSort });
   const [mobileState, setMobileState] = useState<DataTableState>({
     query: "",
     filters: {},
     pageIndex: 0,
     pageSize: Math.max(effectiveAccounts.length, 1),
-    sort: { columnId: "account", direction: "ascending" },
+    sort: preferredSort ?? (preferences.accountOrder === "default" ? { columnId: "account", direction: "ascending" } : undefined),
   });
   const rowModel = createAccountsPresentationRowModel(effectiveAccounts, mobileState);
+
+  const desktopColumns = accountColumns.map(column => {
+    if (column.id === preferredBalance) return {
+      ...column,
+      cell: ({ row }: { row: BankAccount }) => <strong>{formatMinorCurrencyAmount(
+        preferredBalance === "currentBalance" ? row.ledgerBalanceMinor : row.availableBalanceMinor, row.currency,
+      )}</strong>,
+    };
+    if (column.id === "account" && business) return {
+      ...column,
+      cell: ({ row }: { row: BankAccount }) => <>
+        <div className="acc-name"><Link className="ledger-link" href={`/accounts/${row.id}`}>{row.name}</Link></div>
+        {monitoredBalance(business, row, row.availableBalanceMinor).map(status => <div key={status}><Badge variant="warning">{status}</Badge></div>)}
+      </>,
+    };
+    return column;
+  });
 
   return (
     <>
@@ -126,7 +159,7 @@ export function AccountsDataTable({ accounts }: { accounts?: readonly BankAccoun
         <DataTable
           caption="Accounts and balances"
           rows={effectiveAccounts}
-          columns={accountColumns}
+          columns={desktopColumns}
           getRowId={account => account.id}
           pageSizeOptions={accountPageSizeOptions}
           itemLabel={{ singular: "account", plural: "accounts" }}
@@ -171,9 +204,10 @@ export function AccountsDataTable({ accounts }: { accounts?: readonly BankAccoun
                 <Icon name="chevron-right" size="medium" className="acc-card-chevron" aria-hidden="true" />
               </div>
               <div className="acc-card-balance">
-                <strong className="financial-value">{formatMinorCurrencyAmount(account.availableBalanceMinor, account.currency)}</strong>
-                <span>Available balance</span>
+                <strong className="financial-value">{formatMinorCurrencyAmount(preferredBalance === "currentBalance" ? account.ledgerBalanceMinor : account.availableBalanceMinor, account.currency)}</strong>
+                <span>{preferredBalance === "currentBalance" ? "Current balance" : "Available balance"}</span>
               </div>
+              {monitoredBalance(business, account, account.availableBalanceMinor).map(status => <div key={status}><Badge variant="warning">{status}</Badge></div>)}
             </Link>
           </article>
         ))}

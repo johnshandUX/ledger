@@ -1,3 +1,4 @@
+import "./components/Settings/Settings.css";
 import "./tokens/colors.css";
 import "./tokens/spacing.css";
 import "./tokens/radius.css";
@@ -44,3 +45,6 @@ export * from "./lib/formatCurrencyAmount";
 // Icons are exported from a separate entry to avoid pulling client-only
 // runtime (lucide-react) into the main package entry which should remain
 // safe for Server Component consumers.
+
+export * from "./components/Settings/Settings";
+export * from "./components/PageHeader/PageHeader";

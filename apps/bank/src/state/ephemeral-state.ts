@@ -1,3 +1,4 @@
+import { applySettingsCommand, type SettingsCommand, type WorkspaceSettings } from "./workspace-settings";
 import type {
   Account,
   BalanceSnapshot,
@@ -65,6 +66,7 @@ export type FinanceOverlayDelta = {
 
 export type BankEphemeralState = Readonly<{
   baseline: DeepReadonly<FinanceDataset>;
+  settings?: WorkspaceSettings;
   overlay: FinanceOverlay;
   paymentExecutions?: ReadonlyMap<string, ReadonlyMap<string, ImmediatePaymentExecutionResult>>;
 }>;
@@ -74,7 +76,7 @@ export type BankEphemeralAction =
   | Readonly<{ type: "apply-overlay-deltas"; deltas: readonly FinanceOverlayDelta[] }>
   | Readonly<{ type: "reset-overlay" }>;
 
-export type BankStateAction = BankEphemeralAction | Readonly<{
+export type BankStateAction = BankEphemeralAction | { type: "configure-workspace"; organisation: string; user: string; command: SettingsCommand } | Readonly<{
   type: "execute-immediate-payment";
   command: ExecuteImmediatePaymentCommand;
   context: ImmediatePaymentExecutionContext;
@@ -106,6 +108,8 @@ export function bankEphemeralReducer(
   state: BankEphemeralState,
   action: BankStateAction,
 ): BankEphemeralState {
+  if (action.type === "configure-workspace") return applySettingsCommand(state, action.organisation, action.user, action.command);
+
   if (action.type === "reset-overlay") {
     return { baseline: state.baseline, overlay: createInitialFinanceOverlay() };
   }
